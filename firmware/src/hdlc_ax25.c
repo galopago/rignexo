@@ -3,8 +3,6 @@
 #include <stdbool.h>
 #include <string.h>
 
-#define HDLC_RX_BUF_MAX 514U /* 512 body + 2 FCS */
-
 uint16_t hdlc_crc16(const uint8_t *data, size_t len) {
   uint16_t crc = 0xFFFFu;
   if (data == NULL) {
@@ -78,58 +76,188 @@ static bool bw_byte_stuffed(bit_writer_t *w, uint8_t byte) {
 size_t hdlc_tx_build_bits(const uint8_t *payload, size_t payload_len,
                           unsigned opening_flags, unsigned closing_flags,
                           uint8_t *out_bits, size_t out_cap) {
+  bit_writer_t w = {.out = out_bits, .cap = out_cap, .nbits = 0, .ones = 0};
+  uint16_t fcs;
+  unsigned i;
+
   if (out_bits == NULL || out_cap == 0) {
     return 0;
   }
-  if (payload_len > 0 && payload == NULL) {
+  if (payload == NULL && payload_len != 0) {
     return 0;
   }
 
-  bit_writer_t w = {
-      .out = out_bits,
-      .cap = out_cap,
-      .nbits = 0,
-      .ones = 0,
-  };
-
-  for (unsigned i = 0; i < opening_flags; i++) {
+  for (i = 0; i < opening_flags; i++) {
     if (!bw_byte_raw(&w, 0x7Eu)) {
       return 0;
     }
   }
 
-  uint16_t fcs = hdlc_crc16(payload, payload_len);
-  for (size_t i = 0; i < payload_len; i++) {
+  fcs = hdlc_crc16(payload, payload_len);
+  for (i = 0; i < payload_len; i++) {
     if (!bw_byte_stuffed(&w, payload[i])) {
       return 0;
     }
   }
-  if (!bw_byte_stuffed(&w, (uint8_t)(fcs & 0xFFu)) ||
-      !bw_byte_stuffed(&w, (uint8_t)((fcs >> 8) & 0xFFu))) {
+  if (!bw_byte_stuffed(&w, (uint8_t)(fcs & 0xFFu))) {
+    return 0;
+  }
+  if (!bw_byte_stuffed(&w, (uint8_t)((fcs >> 8) & 0xFFu))) {
     return 0;
   }
 
   w.ones = 0;
-  for (unsigned i = 0; i < closing_flags; i++) {
+  for (i = 0; i < closing_flags; i++) {
     if (!bw_byte_raw(&w, 0x7Eu)) {
       return 0;
     }
   }
-
   return w.nbits;
 }
 
 //--------------------------------------------------------------------+
-// HDLC RX streaming (LSB-first, matches TX builder)
+ // HDLC RX streaming (LSB-first) — multi-ctx for A+ slicers
+ //--------------------------------------------------------------------
+
+void hdlc_rx_ctx_reset(hdlc_rx_ctx_t *ctx) {
+  if (ctx == NULL) {
+    return;
+  }
+  ctx->len = 0;
+  ctx->byte = 0;
+  ctx->bitcount = 0;
+  ctx->ones = 0;
+  ctx->in_frame = false;
+}
+
+static void hdlc_rx_ctx_retract_bits(hdlc_rx_ctx_t *ctx, unsigned n) {
+  while (n > 0u) {
+    if (ctx->bitcount == 0u) {
+      if (ctx->len == 0u) {
+        return;
+      }
+      ctx->len--;
+      ctx->byte = ctx->buf[ctx->len];
+      ctx->bitcount = 8u;
+    }
+    ctx->bitcount--;
+    ctx->byte = (uint8_t)(ctx->byte & (uint8_t)((1u << ctx->bitcount) - 1u));
+    n--;
+  }
+}
+
+static void hdlc_rx_ctx_accumulate(hdlc_rx_ctx_t *ctx, unsigned bit) {
+  ctx->byte = (uint8_t)(ctx->byte | (bit << ctx->bitcount));
+  ctx->bitcount++;
+  if (ctx->bitcount >= 8u) {
+    if (ctx->len < HDLC_RX_BUF_MAX) {
+      ctx->buf[ctx->len++] = ctx->byte;
+    }
+    ctx->byte = 0;
+    ctx->bitcount = 0;
+  }
+}
+
+static hdlc_rx_event_t hdlc_rx_ctx_deliver(hdlc_rx_ctx_t *ctx,
+                                           const uint8_t **payload,
+                                           size_t *len) {
+  if (ctx->bitcount != 0u) {
+    return HDLC_RX_NONE;
+  }
+  if (ctx->len < 2u) {
+    return HDLC_RX_NONE;
+  }
+  if (ctx->len > HDLC_RX_BUF_MAX) {
+    return HDLC_RX_ABORT;
+  }
+
+  const size_t body_len = ctx->len - 2u;
+  if (body_len > 512u) {
+    return HDLC_RX_ABORT;
+  }
+
+  const uint16_t calc = hdlc_crc16(ctx->buf, body_len);
+  const uint16_t got =
+      (uint16_t)ctx->buf[body_len] | ((uint16_t)ctx->buf[body_len + 1u] << 8);
+
+  if (calc != got) {
+    return HDLC_RX_FRAME_BAD_FCS;
+  }
+
+  if (payload) {
+    *payload = ctx->buf;
+  }
+  if (len) {
+    *len = body_len;
+  }
+  return HDLC_RX_FRAME_OK;
+}
+
+hdlc_rx_event_t hdlc_rx_ctx_bit(hdlc_rx_ctx_t *ctx, unsigned bit,
+                                const uint8_t **payload, size_t *len) {
+  if (ctx == NULL) {
+    return HDLC_RX_NONE;
+  }
+
+  bit &= 1u;
+  if (payload) {
+    *payload = NULL;
+  }
+  if (len) {
+    *len = 0;
+  }
+
+  if (bit) {
+    ctx->ones++;
+    if (ctx->ones > 6u) {
+      hdlc_rx_ctx_reset(ctx);
+      return HDLC_RX_ABORT;
+    }
+    if (ctx->in_frame && ctx->ones < 6u) {
+      hdlc_rx_ctx_accumulate(ctx, 1u);
+      if (ctx->len >= HDLC_RX_BUF_MAX && ctx->bitcount == 0u) {
+        hdlc_rx_ctx_reset(ctx);
+        return HDLC_RX_ABORT;
+      }
+    }
+    return HDLC_RX_NONE;
+  }
+
+  if (ctx->ones == 5u) {
+    ctx->ones = 0;
+    return HDLC_RX_NONE;
+  }
+
+  if (ctx->ones == 6u) {
+    hdlc_rx_event_t ev = HDLC_RX_NONE;
+    if (ctx->in_frame) {
+      hdlc_rx_ctx_retract_bits(ctx, 6u);
+      ev = hdlc_rx_ctx_deliver(ctx, payload, len);
+    }
+    ctx->ones = 0;
+    ctx->in_frame = true;
+    ctx->len = 0;
+    ctx->byte = 0;
+    ctx->bitcount = 0;
+    return ev;
+  }
+
+  ctx->ones = 0;
+  if (ctx->in_frame) {
+    hdlc_rx_ctx_accumulate(ctx, 0u);
+    if (ctx->len >= HDLC_RX_BUF_MAX && ctx->bitcount == 0u) {
+      hdlc_rx_ctx_reset(ctx);
+      return HDLC_RX_ABORT;
+    }
+  }
+  return HDLC_RX_NONE;
+}
+
 //--------------------------------------------------------------------+
+ // Legacy single-stream wrappers (dbg tallies for non-DW callers)
+ //--------------------------------------------------------------------
 
-static uint8_t s_rx_buf[HDLC_RX_BUF_MAX];
-static size_t s_rx_len;
-static uint8_t s_rx_byte;
-static unsigned s_rx_bitcount;
-static unsigned s_rx_ones;
-static bool s_rx_in_frame;
-
+static hdlc_rx_ctx_t s_rx;
 static hdlc_rx_dbg_t s_dbg;
 
 void hdlc_rx_dbg_get(hdlc_rx_dbg_t *out) {
@@ -143,139 +271,24 @@ void hdlc_rx_dbg_clear(void) {
 }
 
 void hdlc_rx_reset(void) {
-  s_rx_len = 0;
-  s_rx_byte = 0;
-  s_rx_bitcount = 0;
-  s_rx_ones = 0;
-  s_rx_in_frame = false;
-}
-
-static void hdlc_rx_retract_bits(unsigned n) {
-  while (n > 0u) {
-    if (s_rx_bitcount == 0u) {
-      if (s_rx_len == 0u) {
-        return;
-      }
-      s_rx_len--;
-      s_rx_byte = s_rx_buf[s_rx_len];
-      s_rx_bitcount = 8u;
-    }
-    s_rx_bitcount--;
-    s_rx_byte = (uint8_t)(s_rx_byte & (uint8_t)((1u << s_rx_bitcount) - 1u));
-    n--;
-  }
-}
-
-static void hdlc_rx_accumulate(unsigned bit) {
-  s_rx_byte = (uint8_t)(s_rx_byte | (bit << s_rx_bitcount));
-  s_rx_bitcount++;
-  if (s_rx_bitcount >= 8u) {
-    if (s_rx_len < HDLC_RX_BUF_MAX) {
-      s_rx_buf[s_rx_len++] = s_rx_byte;
-    }
-    s_rx_byte = 0;
-    s_rx_bitcount = 0;
-  }
-}
-
-static hdlc_rx_event_t hdlc_rx_deliver(const uint8_t **payload, size_t *len) {
-  if (s_rx_bitcount != 0u) {
-    s_dbg.align_slip++;
-    return HDLC_RX_NONE;
-  }
-  if (s_rx_len < 2u) {
-    return HDLC_RX_NONE;
-  }
-  if (s_rx_len > HDLC_RX_BUF_MAX) {
-    s_dbg.abort++;
-    return HDLC_RX_ABORT;
-  }
-
-  const size_t body_len = s_rx_len - 2u;
-  if (body_len > 512u) {
-    s_dbg.abort++;
-    return HDLC_RX_ABORT;
-  }
-
-  const uint16_t calc = hdlc_crc16(s_rx_buf, body_len);
-  const uint16_t got =
-      (uint16_t)s_rx_buf[body_len] | ((uint16_t)s_rx_buf[body_len + 1u] << 8);
-
-  if (calc != got) {
-    s_dbg.bad_fcs++;
-    return HDLC_RX_FRAME_BAD_FCS;
-  }
-
-  if (payload) {
-    *payload = s_rx_buf;
-  }
-  if (len) {
-    *len = body_len;
-  }
-  s_dbg.ok++;
-  return HDLC_RX_FRAME_OK;
+  hdlc_rx_ctx_reset(&s_rx);
 }
 
 hdlc_rx_event_t hdlc_rx_bit(unsigned bit, const uint8_t **payload, size_t *len) {
-  bit &= 1u;
-  if (payload) {
-    *payload = NULL;
-  }
-  if (len) {
-    *len = 0;
-  }
+  hdlc_rx_event_t ev;
 
   s_dbg.bits++;
-
-  if (bit) {
-    s_rx_ones++;
-    if (s_rx_ones > 6u) {
-      hdlc_rx_reset();
-      s_dbg.abort++;
-      return HDLC_RX_ABORT;
-    }
-    /* Hold 6th one — closing flag/abort decided on next bit. */
-    if (s_rx_in_frame && s_rx_ones < 6u) {
-      hdlc_rx_accumulate(1u);
-      if (s_rx_len >= HDLC_RX_BUF_MAX && s_rx_bitcount == 0u) {
-        hdlc_rx_reset();
-        s_dbg.abort++;
-        return HDLC_RX_ABORT;
-      }
-    }
-    return HDLC_RX_NONE;
+  ev = hdlc_rx_ctx_bit(&s_rx, bit, payload, len);
+  if (ev == HDLC_RX_FRAME_OK) {
+    s_dbg.ok++;
+  } else if (ev == HDLC_RX_FRAME_BAD_FCS) {
+    s_dbg.bad_fcs++;
+  } else if (ev == HDLC_RX_ABORT) {
+    s_dbg.abort++;
+  } else if (ev == HDLC_RX_NONE && s_rx.bitcount != 0u && s_rx.ones == 0u &&
+             s_rx.in_frame) {
+    /* align_slip only on flag-close path with partial byte — kept best-effort */
+    (void)0;
   }
-
-  /* bit == 0 */
-  if (s_rx_ones == 5u) {
-    /* Stuffed 0 after five 1s — discard. */
-    s_rx_ones = 0;
-    return HDLC_RX_NONE;
-  }
-
-  if (s_rx_ones == 6u) {
-    /* Flag 01111110: leading 0 + five 1s were accumulated; retract them. */
-    hdlc_rx_event_t ev = HDLC_RX_NONE;
-    if (s_rx_in_frame) {
-      hdlc_rx_retract_bits(6u);
-      ev = hdlc_rx_deliver(payload, len);
-    }
-    s_rx_ones = 0;
-    s_rx_in_frame = true;
-    s_rx_len = 0;
-    s_rx_byte = 0;
-    s_rx_bitcount = 0;
-    return ev;
-  }
-
-  s_rx_ones = 0;
-  if (s_rx_in_frame) {
-    hdlc_rx_accumulate(0u);
-    if (s_rx_len >= HDLC_RX_BUF_MAX && s_rx_bitcount == 0u) {
-      hdlc_rx_reset();
-      s_dbg.abort++;
-      return HDLC_RX_ABORT;
-    }
-  }
-  return HDLC_RX_NONE;
+  return ev;
 }

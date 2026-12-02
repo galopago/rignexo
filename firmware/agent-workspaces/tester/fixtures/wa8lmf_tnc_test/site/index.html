@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Banco de pruebas — WA8LMF TNC Test CD</title>
+  <style>
+    :root {
+      --bg: #f4f0e6;
+      --ink: #1a1a18;
+      --muted: #5c584f;
+      --line: #cfc7b6;
+      --panel: #fffdf8;
+      --accent: #0b5f4b;
+      --warn-bg: #2a1212;
+      --warn-fg: #ffd7d0;
+      --chip: #e8e1d2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 0%, #fff8e8 0%, transparent 42%),
+        linear-gradient(180deg, #ebe4d4 0%, var(--bg) 38%, #ece7db 100%);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    header { margin-bottom: 1.75rem; }
+    .eyebrow {
+      font-size: 0.75rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 0.5rem;
+    }
+    h1 {
+      font-family: "IBM Plex Serif", Georgia, serif;
+      font-weight: 600;
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      line-height: 1.15;
+      margin: 0 0 0.6rem;
+    }
+    .lede { color: var(--muted); max-width: 42rem; margin: 0; line-height: 1.5; }
+    .warn {
+      margin: 1.25rem 0 1.75rem;
+      padding: 0.9rem 1rem;
+      background: var(--warn-bg);
+      color: var(--warn-fg);
+      border-radius: 4px;
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin: 1rem 0 0;
+    }
+    .chip {
+      background: var(--chip);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 0.25rem 0.7rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 1.4fr 0.9fr;
+      gap: 1.25rem;
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 1rem 1.1rem 1.15rem;
+    }
+    .panel h2 {
+      margin: 0 0 0.85rem;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 0.55rem 0.4rem;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 500; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; }
+    tr.active td { background: #eef7f3; }
+    button.pick {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: transparent;
+      color: var(--accent);
+      border-radius: 4px;
+      padding: 0.2rem 0.55rem;
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+    }
+    button.pick:hover { background: var(--accent); color: #fff; }
+    .player audio { width: 100%; margin-top: 0.75rem; }
+    .now {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.85rem;
+      color: var(--accent);
+      min-height: 1.2em;
+    }
+    .cmds {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      background: #1d1c19;
+      color: #e8e2d4;
+      padding: 0.85rem 0.95rem;
+      border-radius: 4px;
+      overflow-x: auto;
+      line-height: 1.55;
+      white-space: pre;
+    }
+    .note { font-size: 0.85rem; color: var(--muted); line-height: 1.45; margin: 0.75rem 0 0; }
+    a { color: var(--accent); }
+    footer { margin-top: 1.5rem; font-size: 0.8rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <p class="eyebrow">rignexo firmware · tester fixtures</p>
+      <h1>Banco de pruebas APRS / TNC</h1>
+      <p class="lede">
+        Catálogo local del <strong>WA8LMF TNC Test CD v2.0</strong> (Stephen H. Smith).
+        Audio listo para reproducir por cable hacia el DUT o para
+        <code>atest</code> / demod offline. Fixture = sonda, no verdad de producto.
+      </p>
+      <div class="meta">
+        <span class="chip">fuente wa8lmf.net/TNCtest</span>
+        <span class="chip">ISO sha256 28a11589…e09c</span>
+        <span class="chip">WAV 44.1 kHz mono s16</span>
+        <span class="chip">no TX al aire</span>
+      </div>
+    </header>
+
+    <div class="warn">
+      No reproducir estos tracks por el aire: llevan el callsign del autor y se i-gatean.
+      Solo dummy load / AF cableado / archivos host.
+    </div>
+
+    <div class="layout">
+      <section class="panel">
+        <h2>Tracks</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Contenido</th>
+              <th>Dur</th>
+              <th>Énfasis</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p class="note">
+          Track 2 en este ISO v2 dura ~25 min (mismo orden que Track 1), no 5 min como Track 3 —
+          el texto del sitio web histórico no coincide con el archivo medido.
+        </p>
+      </section>
+
+      <aside class="panel player">
+        <h2>Reproductor</h2>
+        <div class="now" id="now">Selecciona un track</div>
+        <audio id="audio" controls preload="none"></audio>
+        <p class="note" id="use"></p>
+        <h2 style="margin-top:1.25rem">Host decode (Dire Wolf)</h2>
+        <div class="cmds" id="cmds"># elige un track</div>
+        <p class="note">
+          Sirve este directorio con <code>./serve.sh</code> (puerto 8765).
+          WAV en <code>../tracks/wav/</code>.
+        </p>
+      </aside>
+    </div>
+
+    <footer>
+      Origen: <a href="http://www.wa8lmf.net/TNCtest/">wa8lmf.net/TNCtest</a> ·
+      ver también Dire Wolf <code>WA8LMF-TNC-Test-CD-Results.pdf</code> ·
+      regla local: <code>docs/fixture_not_product_truth.md</code>
+    </footer>
+  </div>
+
+  <script>
+    const TRACKS = [
+      {
+        id: 1,
+        file: "01_traffic_14439_flat.wav",
+        title: "Tráfico saturado 144.39 MHz (LA)",
+        dur: "25:49",
+        emph: "flat",
+        use: "Estrés: colisiones, desviación mixta, ráfagas sin pausa."
+      },
+      {
+        id: 2,
+        file: "02_100_mice_deemph.wav",
+        title: "Mic-E DE-emphasized (ISO; ~25 min medidos)",
+        dur: "25:50",
+        emph: "de-emph",
+        use: "Comparar AF tipo speaker vs discriminator."
+      },
+      {
+        id: 3,
+        file: "03_100_mice_flat.wav",
+        title: "100 Mic-E idénticos (flat)",
+        dur: "05:07",
+        emph: "flat",
+        use: "Tasa de éxito = decodes / 100. Regresión corta preferida.",
+        packets: 100
+      },
+      {
+        id: 4,
+        file: "04_drive_test_flat.wav",
+        title: "Drive test móvil (San Gabriel)",
+        dur: "10:01",
+        emph: "flat",
+        use: "Flutter / multipath; objeto móvil en app APRS."
+      },
+      {
+        id: 5,
+        file: "05_cal_flat.wav",
+        title: "CAL 1200/2200 KPC3+ flat",
+        dur: "01:09",
+        emph: "flat",
+        use: "Alineación / balance de tonos (no decode de trama)."
+      },
+      {
+        id: 6,
+        file: "06_cal_deemph.wav",
+        title: "CAL 1200/2200 de-emphasized",
+        dur: "01:09",
+        emph: "de-emph",
+        use: "Skew / EQ."
+      },
+      {
+        id: 7,
+        file: "07_cal_preemph.wav",
+        title: "CAL 1200/2200 pre-emphasized",
+        dur: "03:39",
+        emph: "pre-emph",
+        use: "Skew / EQ."
+      }
+    ];
+
+    const rows = document.getElementById("rows");
+    const audio = document.getElementById("audio");
+    const now = document.getElementById("now");
+    const use = document.getElementById("use");
+    const cmds = document.getElementById("cmds");
+
+    function wavUrl(file) {
+      return "../tracks/wav/" + file;
+    }
+
+    function select(t, tr) {
+      document.querySelectorAll("tr").forEach((r) => r.classList.remove("active"));
+      if (tr) tr.classList.add("active");
+      now.textContent = `T${t.id} · ${t.file}`;
+      use.textContent = t.use;
+      audio.src = wavUrl(t.file);
+      const path = `tracks/wav/${t.file}`;
+      cmds.textContent =
+        `# desde fixtures/wa8lmf_tnc_test/\n` +
+        `atest ${path}\n` +
+        `atest -P E+ ${path}\n` +
+        (t.packets ? `# esperado ≈ ${t.packets} paquetes si decode perfecto\n` : "");
+    }
+
+    TRACKS.forEach((t) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>T${t.id}</td>
+        <td><strong>${t.title}</strong></td>
+        <td>${t.dur}</td>
+        <td>${t.emph}</td>
+        <td></td>`;
+      const btn = document.createElement("button");
+      btn.className = "pick";
+      btn.type = "button";
+      btn.textContent = "Play";
+      btn.addEventListener("click", () => select(t, tr));
+      tr.lastElementChild.appendChild(btn);
+      rows.appendChild(tr);
+    });
+
+    select(TRACKS[2], rows.children[2]);
+  </script>
+</body>
+</html>

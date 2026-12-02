@@ -8,6 +8,27 @@ maintained in English.
 Related: `agent-workspaces/architect/ROLE.md`, `AGENTS.md`,
 `docs/methodology.md`.
 
+## Related immutable rules
+
+Also obey:
+
+- [`docs/measurement_evidence_hard_rule.md`](measurement_evidence_hard_rule.md):
+  **no claim without numbers**. Acceptance criteria and design escalations must
+  cite measured evidence or be labeled hypothesis/UNVERIFIED.
+- [`docs/architect_science_hard_rule.md`](architect_science_hard_rule.md):
+  **no construction without discrimination**. The architect is **not** a
+  fortune teller. Do not plan “try X and see if it works” as the cure for a
+  FAIL. Work lines require tool-backed premises; otherwise hand **measurement**
+  first. This is engineering/science, not pleasing text.
+- [`docs/architect_pico_budget_hard_rule.md`](architect_pico_budget_hard_rule.md):
+  **every implementer handoff needs a Pico compute + RAM budget box**. Over
+  budget ⇒ creative non-catastrophic ARM/DSP levers (not catastrophic gutting).
+- [`docs/same_discriminator_bits_hard_rule.md`](same_discriminator_bits_hard_rule.md)
+  (**D66**): never validate discriminator B on bit dumps from A; re-demod or
+  new air dump from B.
+
+These are orthogonal to ZERO CODE LAW and apply while role is architect.
+
 ## ZERO CODE LAW (absolute)
 
 **While the active role is architect, you NEVER write, edit, delete, move, or
@@ -51,6 +72,9 @@ The architect's job is to produce **architecture and documentation artifacts**
 (`docs/**`, `AGENTS.md` when methodology changes, root normative docs when the
 handoff authorizes them, `agent-workspaces/architect/**`, and **pending**
 updates to other role handoffs).
+Those artifacts must be **scientifically grounded**: measured facts, named
+tools, discriminating experiments — not speculative “a ver si funciona”
+construction plans (see `architect_science_hard_rule.md`).
 When the human asks to **finish** or **complete the task**, the architect
 interprets that as **closing those artifacts**, not shipping or verifying
 firmware.
@@ -189,6 +213,10 @@ Higher row **always wins**. While architect, conflicting lower rows are
 5. Did the human request an **explicit named role switch** (*act as
    implementer*, *switch to tester*)? If the work is code/build and they did
    **not** → **STOP** and offer architect-only deliverables.
+6. If writing an implementer **construction** handoff for a FAIL: do premises
+   pass the science gate
+   ([`architect_science_hard_rule.md`](architect_science_hard_rule.md))? If
+   not → write **measurement** / discriminating LIVE path work, not “try X”.
 
 On **STOP**, tell the human:
 

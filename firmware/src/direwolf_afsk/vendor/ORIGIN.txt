@@ -1,0 +1,14 @@
+Upstream: https://github.com/wb2osz/direwolf
+Commit:   eda1383f5fa9d8ba3cb27f99db1d2c79494404c9
+Date pin: 2026-11-22 (D44 S0)
+Files:    demod AFSK path + helpers listed in this directory
+License:  GPL-2+ (see ../../../LICENSE.direwolf)
+
+Renamed for host stubs (quoted includes search vendor/ first):
+  audio.h textcolor.h hdlc_rec.h direwolf.h → *.upstream
+Device/newlib cannot use upstream direwolf.h (pthread, strlcat_debug,
+-Wundef on __WIN32__/__APPLE__). Use src/direwolf_afsk/host/direwolf.h.
+
+RIGNEXO local edits (documented; still Direwolf Profile A math):
+  - MAX_FILTER_SIZE 256 (D45; measured taps @24kHz)
+  - push_sample/convolve ring (D46.3 RT2; no memmove; heads in state)

@@ -137,4 +137,25 @@ When the modes implementation is under test:
     hold ~3 s (superseded widths by D40.2).
 31. Mode 4 LED tweak2 (`RGNX_FW_MODE4_PKT_LED_TWEAK2` / D40.2): FCS → OFF
     **250** / GAP **50**, hold ~3 s; four edges countable.
-32. Both `CHIP=rp2350` and `CHIP=rp2040` build.
+32. APRS RX proven gates (`RGNX_FW_APRS_TNC_RX_PROVEN` / D41): **G0** Mode1 +
+    Direwolf same AF; **G1** stock pico_tnc same Pico+AF; then P1a/b/c/d pick
+    before claiming on-device field RX.
+33. APRS RX CDT A/B (`RGNX_FW_APRS_TNC_RX_CDT_BYPASS` / D42): legacy pico_tnc
+    diagnostic (deferred under D44).
+34. Direwolf RX S0 (`RGNX_FW_APRS_TNC_RX_DW_S0` / D44): offline harness +
+    LICENSE/commit; not air `kiss_ok`.
+35. Direwolf RX S1–S5 (D44): offline FCS → live 24 kHz STAT → A+9 → PLL →
+    air `kiss_ok`≥1 with log excerpts (D43).
+36. Direwolf S2R (`RGNX_FW_APRS_TNC_RX_DW_S2R` / D45): FAIL — core1 still
+    `drain_n≪Fs` (see D46).
+37. Direwolf RT1 (`RGNX_FW_APRS_TNC_RX_DW_RT1` / D46): timed `Fs_cap` after
+    ring `push_sample`; air `fifo_drop≈0` and `drain_n≈Fs`.
+38. Both `CHIP=rp2350` and `CHIP=rp2040` build.
+39. APRS RX **rebuild capture / burst instrument** (`RXPLAN_F1_*` / D54–D57):
+    follow [`docs/aprs_rx_field_signal_reference.md`](aprs_rx_field_signal_reference.md).
+    Live **120 s**; squelch open; gate `burst_n` vs **heard_n±1** + `RGNX
+    BURSTS` snapshots; `fs_hz_meas≈26400`; overruns≈0; `in_burst` not stuck.
+    Digi period is **not** a scoring model. Do **not** use wideband `last`/
+    DC-rms / collapsing `ac_pp` baseline as the activity gate. WAV/M2 deferred
+    while snapshot path is primary. Reference burst levels/durations are in
+    that doc (§5) and `live_logs/f1_m1d_stats_20261124_223742.log`.

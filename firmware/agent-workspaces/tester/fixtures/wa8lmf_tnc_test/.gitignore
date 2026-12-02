@@ -1,0 +1,11 @@
+# Large media — keep scripts/manifest/site; regenerate with fetch_and_prepare.sh
+raw/
+tracks/flac/
+tracks/wav/
+docs_from_cd/
+_iso_extract/
+*.iso
+*.flac
+*.wav
+*.bin
+*.cue

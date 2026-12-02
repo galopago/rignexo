@@ -1,16 +1,11 @@
 # Implementer backlog — `rignexo/firmware`
 
-## Open
+## Active track (D54/D61)
 
-- `RGNX_FW_MODE4_PKT_LED_TWEAK2` — **implemented**; awaiting tester smoke.
+**Current handoff:** `RXPLAN_F3_M6` — implementer **READY** (host metrics; await tester)
 
-## Landed
+## Closed / deferred
 
-- D40.2: 250/50 + hold 3000
-- D40.1: 240/60 + hold 3000
-- D40.0 / D39 / D38 / D31 A+
-
-## Do not resume
-
-- OFF_PKT=260 without eye check
-- `pp_good` → packet blink
+- BITS1 air instrument PASS (rate/window)
+- F1_M1D PASS; F0_M0 PASS
+- F1_M2 WAV deferred

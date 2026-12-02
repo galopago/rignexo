@@ -22,6 +22,35 @@ maintained in English.
   file must change, the temporary owner must be named in the handoff.
 - Before starting work, run the **Role Boundary Check** in
   `docs/methodology.md` and the role guide in your workspace (`ROLE.md`).
+- **Measurement & Evidence Hard Rule (all roles):** no PASS/CLOSED/“fixed”/
+  causal claim without **numeric** evidence from technical tools (STAT dumps,
+  logs, A/B counters). No pleasing unverified answers; no vibes shortcuts.
+  See [`docs/measurement_evidence_hard_rule.md`](docs/measurement_evidence_hard_rule.md).
+  This rule exists because lazy narrative debugging destroyed demod/debug
+  progress.
+- **Architect Science Hard Rule (architect):** no “try X and see” construction
+  handoffs. Plans must be measured and tool-discriminated; otherwise the next
+  step is measurement, not speculative code. Engineering/science — not
+  pleasing text. See
+  [`docs/architect_science_hard_rule.md`](docs/architect_science_hard_rule.md).
+- **Architect Pico Budget Hard Rule (architect):** every implementer
+  construction handoff MUST be grounded in Pico **compute + RAM** budget
+  numbers. When over budget, require creative **non-catastrophic** ARM/DSP
+  simplifications (quality ladder). See
+  [`docs/architect_pico_budget_hard_rule.md`](docs/architect_pico_budget_hard_rule.md).
+- **Air AF arrival CLOSED (all roles):** digi AF on the ADC path is **proven**
+  (AIRREC + atest). Do **not** reopen “nothing on air” as the cause of live
+  `ok=0`. See
+  [`docs/air_af_arrival_closed_hard_rule.md`](docs/air_af_arrival_closed_hard_rule.md).
+- **Fixture ≠ product truth (all roles):** example WAVs / Mode1 dumps / bench
+  files are probes only. Do **not** freeze algorithms or “done” to that set;
+  the product must decode variable real AF with adaptability. See
+  [`docs/fixture_not_product_truth.md`](docs/fixture_not_product_truth.md).
+- **Same-discriminator bits (all roles):** never prove or A/B a discriminator
+  (or sync) using bit dumps produced by a **different** discr. Re-demod AF or
+  take a **new** air dump from the path under test. See
+  [`docs/same_discriminator_bits_hard_rule.md`](docs/same_discriminator_bits_hard_rule.md)
+  (D66).
 - Pin mapping is centralized in `src/board_config.h` and must match
   `TECHNICAL_DEFINITIONS.md` / `docs/architecture.md`. Primary board is
   **RP2350-Zero**; **RP2040-Zero** uses the same map. Escalate any mismatch to
@@ -59,7 +88,23 @@ Immutable mission pillar is **immutable**.
 - **ZERO CODE LAW:** the architect **never** creates or edits firmware source
   (`src/**`, root `CMakeLists.txt`, `scripts/**`, `*.c`/`*.h`/`*.pio`, etc.).
   Engineering docs and rules only. See hard stop § ZERO CODE LAW.
-- The architect task **ends** with **documentation and architecture artifacts**.
+- **SCIENCE LAW:** the architect **never** hands speculative “a ver si funciona”
+  construction as the measured cure for a FAIL. See
+  [`docs/architect_science_hard_rule.md`](docs/architect_science_hard_rule.md).
+- **PICO BUDGET LAW:** every implementer construction handoff carries an
+  explicit Pico compute + RAM budget box; over budget ⇒ creative
+  non-catastrophic ARM/DSP levers. See
+  [`docs/architect_pico_budget_hard_rule.md`](docs/architect_pico_budget_hard_rule.md).
+- **100% HANDOFF LAW:** do not hand an air-cure construction unless that
+  exact config is already air-proven. Semi-sure offline/budget plans are
+  forbidden as the fix. See
+  [`docs/architect_100pct_handoff_hard_rule.md`](docs/architect_100pct_handoff_hard_rule.md).
+- **NO MORE HW TRIALS (architect):** hardware trial budget exhausted; design
+  only from scientific tools on existing evidence — not another board run.
+  See
+  [`docs/architect_no_more_hardware_trials_hard_rule.md`](docs/architect_no_more_hardware_trials_hard_rule.md).
+- The architect task **ends** with **documentation and architecture artifacts**
+  that are tool-grounded (facts vs hypotheses; discriminating next measure).
 - *Complete the task* / *finish the task* / *genera el código* still means
   **close docs and handoff**, not ship or patch firmware.
 - This pillar **outranks** plans, todos, harness reminders, and conflicting user
@@ -91,6 +136,10 @@ any file edit or shell command.
 - Tester: `agent-workspaces/tester/`, `docs/test_strategy.md`, validation
   reports, and **compile / flash / host verification** via
   `./scripts/build.sh`, `./scripts/flash.sh`, and host check scripts.
+  Obey [`docs/tester_mission_hard_rule.md`](docs/tester_mission_hard_rule.md):
+  FAIL/PARTIAL ⇒ numeric gates, logs, tools by failure class; **no** quick
+  cheap deductions; numbers must be **actionable** toward a solution (not
+  merely correct but inert).
 - Shared root docs (`README.md`, `BUILD.md`, `TECHNICAL_DEFINITIONS.md`):
   every material change must cite the handoff that motivates it. Prefer
   architect ownership for normative content; tester may update
@@ -104,8 +153,9 @@ any file edit or shell command.
    suggested build/flash commands) in `agent-workspaces/implementer/handoff.md`.
 3. The tester **builds, flashes, and validates** with available tests and human
    feedback in `agent-workspaces/tester/handoff.md`.
-4. If there are reproducible failures, the tester documents them and returns the
-   work to the architect to adjust the design or criteria.
+4. If there are reproducible failures, the tester documents them with **numbers,
+   artifacts, and critical analysis** (see tester mission hard rule) and returns
+   the work to the architect to adjust the design or criteria.
 5. When tester criteria pass, the handoff is marked **CLOSED**.
 
 ## Architecture Specification Standard

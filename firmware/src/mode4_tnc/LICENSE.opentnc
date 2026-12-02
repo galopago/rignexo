@@ -1,0 +1,6 @@
+OpenTNC-derived sources in this directory (biquad.*, otnc_demod.*, otnc_hdlc.*)
+are adapted from AE6EO OpenTNC (https://gitlab.com/davidplatt/opentnc.git),
+SPDX-License-Identifier: GPL-3.0-only.
+
+Copyright (c) 2023-2024, David C. Platt
+RIGNEXO glue (otnc_rx.*) is part of the same Mode-4 RX build unit.

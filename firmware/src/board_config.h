@@ -71,16 +71,28 @@
 #define BOARD_AFSK_BAUD                 1200U
 
 /*
- * D31: A+ RX sample clock = 1200 × 20. Separate from TX (9600).
- * D33: D32 WEAK reverted — keep D31 rate / N only.
+ * D83: OpenTNC demod-4 live RX — ADC 38400 → avg×4 → 9600.
+ * TX stays 9600 (RIGNEXO path).
  */
-#define BOARD_AFSK_RX_SAMPLE_RATE_HZ    24000U
+#define BOARD_AFSK_RX_SAMPLE_RATE_HZ    38400U
 
-/* Legacy DCD defines (docs); live DCD from afsk_aplus (STAT/CSMA only). */
+/* Legacy: Direwolf engine retired for Mode-4 RX (D83). */
+#ifndef BOARD_AFSK_RX_ENGINE_DW
+#define BOARD_AFSK_RX_ENGINE_DW         0
+#endif
+
+/*
+ * D42 Step 1: pico_tnc CDT bypass (legacy diagnostic only if ENGINE_DW=0).
+ */
+#ifndef BOARD_AFSK_CDT_BYPASS
+#define BOARD_AFSK_CDT_BYPASS           0
+#endif
+
+/* Legacy DCD defines (docs). */
 #define BOARD_AFSK_DCD_THRESHOLD        400
 #define BOARD_AFSK_DCD_HANG_MS          100U
 
-/* A+ DCD on normalized mark+space envelope (STAT/CSMA — does not gate HDLC). */
+/* Frozen A+ offline harness only (not linked in device firmware). */
 #define BOARD_AFSK_APLUS_DCD_OPEN       0.02f
 #define BOARD_AFSK_APLUS_DCD_CLOSE      0.01f
 

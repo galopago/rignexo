@@ -1,6 +1,6 @@
 /**
  * Copyright (c) 2021 JN1DFF (Kazuhisa Yokota)
- * Ported for RIGNEXO RX-only (D28) from amedes/pico_tnc.
+ * Ported for RIGNEXO RX-only from amedes/pico_tnc (D41.1 P1a black-box).
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */

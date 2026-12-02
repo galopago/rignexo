@@ -1,0 +1,84 @@
+{
+  "name": "WA8LMF TNC Test CD",
+  "source": "http://www.wa8lmf.net/TNCtest/",
+  "version": "2.0",
+  "downloaded_iso": "raw/TNC_Test_2.iso",
+  "iso_sha256": "28a115891ba94aa9df9fe00abfe17dde190804f2013647c118b38225fc69e09c",
+  "downloaded_at": "2026-11-25",
+  "sample_rate_hz": 44100,
+  "wav_format": "pcm_s16le mono",
+  "fixture_rule": "Probe only — not product truth (docs/fixture_not_product_truth.md). Do not freeze demod to these tracks.",
+  "warning": "Do NOT play over the air — callsigns embedded; use dummy load / wired AF only.",
+  "tracks": [
+    {
+      "id": 1,
+      "wav": "tracks/wav/01_traffic_14439_flat.wav",
+      "flac": "tracks/flac/01_40-Mins-Traffic -on-144.39.flac",
+      "title": "40 Mins Traffic on 144.39 MHz (LA rush hour, compressed ~25 min)",
+      "duration_s": 1549.32,
+      "emphasis": "flat (discriminator)",
+      "use": "Stress decode under saturated channel / collisions / rapid packets"
+    },
+    {
+      "id": 2,
+      "wav": "tracks/wav/02_100_mice_deemph.wav",
+      "flac": "tracks/flac/02_100-Mic-E-Bursts-DE-emphasized.flac",
+      "title": "100 Mic-E Bursts DE-Emphasized (ISO title; duration matches Track 1)",
+      "duration_s": 1549.92,
+      "emphasis": "de-emphasized (speaker-like)",
+      "use": "Compare TNC on de-emphasized AF vs flat. Note: measured duration ≈ Track 1, not Track 3.",
+      "note": "Website text says 'identical to Track 3 + de-emphasis'; ISO v2 file is ~25 min."
+    },
+    {
+      "id": 3,
+      "wav": "tracks/wav/03_100_mice_flat.wav",
+      "flac": "tracks/flac/03_100-Mic-E-Bursts-Flat.flac",
+      "title": "100 identical Mic-E bursts (flat)",
+      "duration_s": 307.32,
+      "emphasis": "flat (discriminator)",
+      "use": "Percent success = decode count / 100. Primary short regression track.",
+      "expected_packets": 100
+    },
+    {
+      "id": 4,
+      "wav": "tracks/wav/04_drive_test_flat.wav",
+      "flac": "tracks/flac/04_25-MIns-Drive-Test.flac",
+      "title": "Drive test — mobile D700 beacon (San Gabriel Valley)",
+      "duration_s": 600.72,
+      "emphasis": "flat (discriminator)",
+      "use": "Mobile flutter / multipath; moving object in APRS app"
+    },
+    {
+      "id": 5,
+      "wav": "tracks/wav/05_cal_flat.wav",
+      "flac": "tracks/flac/05_KPC3plus-CAL-tone-Flat.flac",
+      "title": "KPC3+ CAL alternating 1200/2200 (flat)",
+      "duration_s": 69.01,
+      "emphasis": "flat",
+      "use": "Alignment / tone balance (not packet decode)"
+    },
+    {
+      "id": 6,
+      "wav": "tracks/wav/06_cal_deemph.wav",
+      "flac": "tracks/flac/06_KPC3plus-CAL-tone-DE-emphasized.flac",
+      "title": "KPC3+ CAL alternating 1200/2200 (de-emphasized)",
+      "duration_s": 69.12,
+      "emphasis": "de-emphasized",
+      "use": "Tone skew / EQ check"
+    },
+    {
+      "id": 7,
+      "wav": "tracks/wav/07_cal_preemph.wav",
+      "flac": "tracks/flac/07_KPC3plus-CAL-tone-PRE-emphasized.flac",
+      "title": "KPC3+ CAL alternating 1200/2200 (pre-emphasized)",
+      "duration_s": 219.4,
+      "emphasis": "pre-emphasized",
+      "use": "Tone skew / EQ check"
+    }
+  ],
+  "host_decode_examples": [
+    "atest tracks/wav/03_100_mice_flat.wav",
+    "atest -P E+ tracks/wav/02_100_mice_deemph.wav",
+    "atest -F 1 tracks/wav/01_traffic_14439_flat.wav"
+  ]
+}

@@ -1,9 +1,13 @@
 /*
  * Port of amedes/pico_tnc RX demod + HDLC decode (BSD-3).
  * Copyright (c) 2021, Kazuhisa Yokota, JN1DFF — original decode/demod logic.
- * RIGNEXO glue / D30 field AGC / post-AGC CDT / B1 slice: 2026.
+ * RIGNEXO glue (frame cb, STAT tallies, no AGC): 2026.
  *
- * Upstream: https://github.com/amedes/pico_tnc commit 0711f6b6673a0cf8b323b610253152d7a8fd4998
+ * Upstream: https://github.com/amedes/pico_tnc
+ * Commit:   0711f6b6673a0cf8b323b610253152d7a8fd4998
+ *
+ * D41.1: restore black-box path — fixed ±4096 slice + upstream CDT.
+ * No AGC / adaptive B1 / A+ multi-slicer in this module.
  */
 
 #include "pico_tnc_rx.h"
@@ -18,12 +22,14 @@
 #define FCS_OK 0x0f47
 #define MIN_LEN (7 * 2 + 1 + 1 + 2)
 #define AX25_FLAG 0x7e
-#define LPF_THRESHOLD (1 << 12) /* pico_tnc fixed slice — debug secondary only */
+#define LPF_THRESHOLD (1 << 12)
 
 #define AVERAGE_MUL 256
 #define AVERAGE_SHIFT 6
 #define CDT_MUL 256
 #define CDT_SHIFT 6
+#define CDT_THR_LOW 1024
+#define CDT_THR_HIGH (CDT_THR_LOW * 2)
 
 #define PLL_STEP ((int)(((1ULL << 32) + SAMPLING_N / 2) / SAMPLING_N))
 
@@ -38,22 +44,8 @@ static bool s_adc_init;
 static int32_t s_dem_min;
 static int32_t s_dem_max;
 static bool s_dem_init;
-
-/* D30 AGC / B1 state */
-static int32_t s_agc_peak;
-static int32_t s_agc_valley;
-static int32_t s_agc_gain_q8;
-static int32_t s_agc_noise_n;
-static int32_t s_xg_peak; /* post-AGC |x_g| peak (soft CDT) */
-static int32_t s_dem_env;
-static uint8_t s_adapt; /* always 1 for D30 primary path */
-
-static int mix_env(int32_t env, int32_t x, int attack_shift, int decay_shift) {
-  if (x > env) {
-    return (int)(env + ((x - env) >> attack_shift));
-  }
-  return (int)(env + ((x - env) >> decay_shift));
-}
+/* D42: forces demod past CDT early-return; real cdt/cdt_lvl still update. */
+static bool s_cdt_bypass = (BOARD_AFSK_CDT_BYPASS != 0);
 
 /* Software CCITT CRC matching pico_tnc ax25_fcs residual check. */
 static int ax25_fcs_sw(const uint8_t *packet, int length) {
@@ -103,45 +95,46 @@ static void decode_bit(tnc_rx_t *tp, int bit) {
   tp->flag |= (uint8_t)(bit & 1);
 
   switch (tp->state) {
-    case FLAG:
-      if (tp->flag == AX25_FLAG) {
-        tp->state = DATA;
-        tp->data_cnt = 0;
-        tp->data_bit_cnt = 0;
-      }
-      break;
+  case FLAG:
+    if (tp->flag == AX25_FLAG) {
+      tp->state = DATA;
+      tp->data_cnt = 0;
+      tp->data_bit_cnt = 0;
+    }
+    break;
 
-    case DATA:
-      if ((tp->flag & 0x3f) == 0x3f) {
-        output_packet(tp);
-        tp->state = FLAG;
-        break;
-      }
-
-      if ((tp->flag & 0x3f) == 0x3e) {
-        break; /* delete stuffed 0 */
-      }
-
-      tp->data_byte >>= 1;
-      tp->data_byte |= (uint8_t)((bit & 1) << 7);
-      tp->data_bit_cnt++;
-      if (tp->data_bit_cnt >= 8) {
-        if (tp->data_cnt < DATA_LEN) {
-          tp->data[tp->data_cnt++] = tp->data_byte;
-        } else {
-          tp->dbg_abort++;
-          tp->state = FLAG;
-        }
-        tp->data_bit_cnt = 0;
-      }
-      break;
-
-    default:
+  case DATA:
+    if ((tp->flag & 0x3f) == 0x3f) {
+      output_packet(tp);
       tp->state = FLAG;
       break;
+    }
+
+    if ((tp->flag & 0x3f) == 0x3e) {
+      break; /* delete stuffed 0 */
+    }
+
+    tp->data_byte >>= 1;
+    tp->data_byte |= (uint8_t)((bit & 1) << 7);
+    tp->data_bit_cnt++;
+    if (tp->data_bit_cnt >= 8) {
+      if (tp->data_cnt < DATA_LEN) {
+        tp->data[tp->data_cnt++] = tp->data_byte;
+      } else {
+        tp->dbg_abort++;
+        tp->state = FLAG;
+      }
+      tp->data_bit_cnt = 0;
+    }
+    break;
+
+  default:
+    tp->state = FLAG;
+    break;
   }
 }
 
+/* DireWolf-style digital PLL (upstream decode2). */
 static void decode2(tnc_rx_t *tp, int val) {
   int32_t prev_pll = tp->pll_counter >> 31;
 
@@ -160,131 +153,13 @@ static void decode2(tnc_rx_t *tp, int val) {
 }
 
 /*
- * D30 A: fast-attack / slow-decay |ac| envelope + multiplicative Q8 gain.
- * Never uses (err)>>N that can round a positive climb to zero.
+ * Upstream demodulator() — ADC_BIT 8 raw sample 0…255.
+ * CDT gates BPF/slice; fixed ±4096 slice; DECODE_PLL path.
  */
-static int pico_tnc_agc_apply(int adc_u8, int *avg_out, int *xg_out) {
-  tnc_rx_t *tp = &s_tnc;
-  int ac;
-  int abs_ac;
-  int32_t span;
-  int32_t err_q;
-  int32_t step;
-  int32_t xg;
-  int32_t target = (int32_t)BOARD_AFSK_AGC_TARGET_SPAN;
-
-  tp->avg += (adc_u8 * AVERAGE_MUL - tp->avg) >> AVERAGE_SHIFT;
-  *avg_out = (tp->avg + AVERAGE_MUL / 2) / AVERAGE_MUL;
-  ac = adc_u8 - *avg_out;
-  abs_ac = (ac >= 0) ? ac : -ac;
-
-  /* Peak: fast attack / slow decay. Valley: fast drop / slow rise. */
-  s_agc_peak = mix_env(s_agc_peak, abs_ac, BOARD_AFSK_AGC_ATTACK_SHIFT,
-                       BOARD_AFSK_AGC_DECAY_SHIFT);
-  if (abs_ac < s_agc_valley) {
-    s_agc_valley += (abs_ac - s_agc_valley) >> BOARD_AFSK_AGC_ATTACK_SHIFT;
-  } else {
-    s_agc_valley += (abs_ac - s_agc_valley) >> BOARD_AFSK_AGC_DECAY_SHIFT;
-  }
-  if (s_agc_valley < 0) {
-    s_agc_valley = 0;
-  }
-  if (s_agc_peak < 1) {
-    s_agc_peak = 1;
-  }
-
-  span = s_agc_peak - s_agc_valley;
-  if (span < 1) {
-    span = 1;
-  }
-
-  if (abs_ac < (int)BOARD_AFSK_AGC_NOISE_FLOOR_LSB) {
-    if (s_agc_noise_n < (int32_t)BOARD_AFSK_AGC_HOLD_N) {
-      s_agc_noise_n++;
-    }
-  } else {
-    s_agc_noise_n = 0;
-  }
-
-  if (s_agc_noise_n < (int32_t)BOARD_AFSK_AGC_HOLD_N) {
-    err_q = target - span;
-    if (err_q > 0) {
-      step = (s_agc_gain_q8 * err_q) /
-             (target * (int32_t)BOARD_AFSK_AGC_GAIN_DIV);
-      if (step < 1) {
-        step = 1;
-      }
-      s_agc_gain_q8 += step;
-      if (s_agc_gain_q8 > (int32_t)BOARD_AFSK_AGC_GAIN_MAX_Q8) {
-        s_agc_gain_q8 = (int32_t)BOARD_AFSK_AGC_GAIN_MAX_Q8;
-      }
-    } else if (err_q < 0) {
-      step = (s_agc_gain_q8 * (-err_q)) /
-             (target * (int32_t)BOARD_AFSK_AGC_GAIN_DIV_SLOW);
-      if (step < 1) {
-        step = 1;
-      }
-      s_agc_gain_q8 -= step;
-      if (s_agc_gain_q8 < (int32_t)BOARD_AFSK_AGC_GAIN_MIN_Q8) {
-        s_agc_gain_q8 = (int32_t)BOARD_AFSK_AGC_GAIN_MIN_Q8;
-      }
-    }
-  }
-
-  xg = ((int32_t)ac * s_agc_gain_q8) >> 8;
-  if (xg > 127) {
-    xg = 127;
-  } else if (xg < -127) {
-    xg = -127;
-  }
-  *xg_out = (int)xg;
-  return (int)xg;
-}
-
-/* B1 adaptive |dem| slice — primary field path (pico ±4096 secondary). */
-static void pico_tnc_b1_slice(tnc_rx_t *tp, int dem) {
-  int abs_dem = (dem >= 0) ? dem : -dem;
-  int32_t thr;
-
-  s_dem_env = mix_env(s_dem_env, abs_dem, BOARD_AFSK_DEM_ATTACK_SHIFT,
-                      BOARD_AFSK_DEM_DECAY_SHIFT);
-  if (s_dem_env < 1) {
-    s_dem_env = 1;
-  }
-
-  thr = ((int32_t)BOARD_AFSK_DEM_K_NUM * s_dem_env) >> BOARD_AFSK_DEM_K_SHIFT;
-  if (thr < 1) {
-    thr = 1;
-  }
-
-  if (s_dem_env < (int32_t)BOARD_AFSK_DEM_ENV_FLOOR) {
-    return; /* silence — hold last bit */
-  }
-
-  /* Primary B1: pico_tnc polarity dem high → SPACE(0), low → MARK(1). */
-  if (dem > (int)thr) {
-    tp->bit = 0;
-  } else if (dem < -(int)thr) {
-    tp->bit = 1;
-  } else if (s_dem_env >= (int32_t)(LPF_THRESHOLD * 2)) {
-    /* Secondary fixed ±4096 OR when envelope already large. */
-    if (dem <= -LPF_THRESHOLD) {
-      tp->bit = 1;
-    } else if (dem >= LPF_THRESHOLD) {
-      tp->bit = 0;
-    }
-  }
-  /* else hold last bit */
-}
-
 void pico_tnc_rx_process_adc(int adc_u8) {
   tnc_rx_t *tp = &s_tnc;
-  int avg;
-  int xg;
-  int abs_xg;
-  int fed;
+  int ac;
   int dem;
-  bool enable;
 
   if (adc_u8 < 0) {
     adc_u8 = 0;
@@ -305,35 +180,24 @@ void pico_tnc_rx_process_adc(int adc_u8) {
     }
   }
 
-  pico_tnc_agc_apply(adc_u8, &avg, &xg);
-  abs_xg = (xg >= 0) ? xg : -xg;
-  s_xg_peak = mix_env(s_xg_peak, abs_xg, BOARD_AFSK_AGC_ATTACK_SHIFT,
-                      BOARD_AFSK_AGC_DECAY_SHIFT);
+  tp->avg += (adc_u8 * AVERAGE_MUL - tp->avg) >> AVERAGE_SHIFT;
+  ac = adc_u8 - (tp->avg + AVERAGE_MUL / 2) / AVERAGE_MUL;
 
-  /* D30 B: CDT / energy on post-AGC x_g (not pre-AGC). */
-  tp->cdt_lvl += (xg * xg * CDT_MUL - tp->cdt_lvl) >> CDT_SHIFT;
+  tp->cdt_lvl += (ac * ac * CDT_MUL - tp->cdt_lvl) >> CDT_SHIFT;
 
-  if (!tp->cdt && tp->cdt_lvl > (int)BOARD_AFSK_CDT_THR_OPEN) {
+  if (!tp->cdt && tp->cdt_lvl > CDT_THR_HIGH) {
     tp->cdt = 1;
-  } else if (tp->cdt && tp->cdt_lvl < (int)BOARD_AFSK_CDT_THR_CLOSE) {
+  } else if (tp->cdt && tp->cdt_lvl < CDT_THR_LOW) {
     tp->cdt = 0;
   }
 
-  /* Soft enable while AGC climbs on quiet-but-real AF. */
-  enable = (tp->cdt != 0) ||
-           (s_xg_peak >= (int32_t)BOARD_AFSK_CDT_SOFT_XG_PEAK);
-  if (!enable) {
-    return; /* skip BPF/slice this sample; AGC already advanced */
+  /* D42: bypass opens gate for demod only; cdt/cdt_lvl remain truthful. */
+  if (!tp->cdt && !s_cdt_bypass) {
+    return;
   }
 
-  fed = avg + xg;
-  if (fed < 0) {
-    fed = 0;
-  } else if (fed > 255) {
-    fed = 255;
-  }
-
-  dem = bell202_decode(tp, fed);
+  /* Upstream passes raw adc into bell202_decode (not AC). */
+  dem = bell202_decode(tp, adc_u8);
 
   if (!s_dem_init) {
     s_dem_min = dem;
@@ -348,20 +212,13 @@ void pico_tnc_rx_process_adc(int adc_u8) {
     }
   }
 
-  pico_tnc_b1_slice(tp, dem);
-  decode2(tp, tp->bit);
-}
+  if (dem < -LPF_THRESHOLD) {
+    tp->bit = 1;
+  } else if (dem >= LPF_THRESHOLD) {
+    tp->bit = 0;
+  }
 
-static void pico_tnc_fe_reset(void) {
-  s_agc_peak = BOARD_AFSK_AGC_TARGET_SPAN / 2;
-  s_agc_valley = 0;
-  s_agc_gain_q8 = 256; /* start at 1.0×; must climb on quiet */
-  s_agc_noise_n = 0;
-  s_xg_peak = 0;
-  s_dem_env = BOARD_AFSK_DEM_ENV_FLOOR;
-  s_adapt = 1;
-  s_adc_init = false;
-  s_dem_init = false;
+  decode2(tp, tp->bit);
 }
 
 void pico_tnc_rx_reset(void) {
@@ -381,7 +238,8 @@ void pico_tnc_rx_reset(void) {
     memset(tp->bpf.x, 0, (size_t)((tp->bpf.size + 3) & ~3) * sizeof(int16_t));
     tp->bpf.index = 0;
   }
-  pico_tnc_fe_reset();
+  s_adc_init = false;
+  s_dem_init = false;
 }
 
 void pico_tnc_rx_init(pico_tnc_frame_cb_t cb, void *user) {
@@ -418,11 +276,20 @@ void pico_tnc_rx_init(pico_tnc_frame_cb_t cb, void *user) {
   if (s_bpf_an) {
     filter_init(&s_tnc.bpf, s_bpf_an, FIR_BPF_N);
   }
-  pico_tnc_fe_reset();
+  s_adc_init = false;
+  s_dem_init = false;
 }
 
 bool pico_tnc_rx_cdt(void) {
   return s_tnc.cdt != 0;
+}
+
+void pico_tnc_rx_set_cdt_bypass(bool on) {
+  s_cdt_bypass = on;
+}
+
+bool pico_tnc_rx_cdt_bypass(void) {
+  return s_cdt_bypass;
 }
 
 void pico_tnc_rx_dbg_get(pico_tnc_rx_dbg_t *out) {
@@ -434,17 +301,13 @@ void pico_tnc_rx_dbg_get(pico_tnc_rx_dbg_t *out) {
   out->bad_fcs = s_tnc.dbg_bad_fcs;
   out->abort = s_tnc.dbg_abort;
   out->disc_tr = s_tnc.dbg_disc_tr;
-  out->ene = s_tnc.cdt_lvl;
+  out->cdt_lvl = s_tnc.cdt_lvl;
   out->adc_min = s_adc_init ? s_adc_min : 0;
   out->adc_max = s_adc_init ? s_adc_max : 0;
   out->dem_min = s_dem_init ? s_dem_min : 0;
   out->dem_max = s_dem_init ? s_dem_max : 0;
-  out->agc_gain_q8 = s_agc_gain_q8;
-  out->agc_peak = s_agc_peak;
-  out->agc_valley = s_agc_valley;
-  out->dem_env = s_dem_env;
   out->cdt = (uint8_t)(s_tnc.cdt ? 1u : 0u);
-  out->adapt = s_adapt;
+  out->cdt_byp = s_cdt_bypass ? 1u : 0u;
 }
 
 void pico_tnc_rx_dbg_clear(void) {
@@ -455,5 +318,4 @@ void pico_tnc_rx_dbg_clear(void) {
   s_tnc.dbg_disc_tr = 0;
   s_adc_init = false;
   s_dem_init = false;
-  /* Keep live AGC/B1 envelopes — CLR resets tallies only. */
 }

@@ -1,8 +1,38 @@
 # Architect Role Guide
 
 **Read first:** [`docs/architect_role_hard_stop.md`](../../docs/architect_role_hard_stop.md)
-— **immutable mission pillar** and hard stop. Then read `../../AGENTS.md` and
+— **immutable mission pillar** and hard stop. Also
+[`docs/measurement_evidence_hard_rule.md`](../../docs/measurement_evidence_hard_rule.md)
+— **no claim without numbers** (all roles), and
+[`docs/architect_science_hard_rule.md`](../../docs/architect_science_hard_rule.md)
+— **no construction without discrimination**. Then `../../AGENTS.md` and
 `../../docs/methodology.md`.
+
+## Measurement + science hard rules (architect)
+
+- Criteria and CLOSE language MUST be numeric and tool-named.
+- Label **Fact (measured)** vs **Hypothesis**; never sell a guess as proven.
+- Do not please with unverified “root cause” stories — demand tester dumps.
+- **You are not a fortune teller.** Do not plan “try X and see if it works”
+  as the cure for a FAIL. This is technology/science, not pleasing text.
+- A construction work line requires tool-backed premises (or an explicit
+  measurement-only handoff). Capacity options must be labeled as such — not
+  sold as the measured cure.
+- When tester evidence falsifies a premise → **re-rank or withdraw** the work
+  line in the same cycle (do not leave speculative pending as Current).
+- **Fixtures ≠ product:** WAVs/examples prove mechanisms only; never freeze
+  algorithms or CLOSE to one capture set. Require adaptability for variable
+  AF (`docs/fixture_not_product_truth.md`).
+- **Same-discriminator bits (D66):** never write a handoff that validates
+  discr B using bit dumps from discr A. Require re-demod or a new air dump
+  from B (`docs/same_discriminator_bits_hard_rule.md`).
+- For RT/demod budgets: **architect runs offline benches**, then **chooses the
+  work line** only if the science gate passes. Do not delegate “measure then
+  decide” to the implementer.
+- **Pico budget hard rule:** every implementer construction handoff MUST
+  include compute + RAM budget numbers for the Pico. When over budget, seek
+  creative non-catastrophic ARM/DSP simplifications (ladder). See
+  `docs/architect_pico_budget_hard_rule.md`.
 
 ## Mission pillar (immutable)
 

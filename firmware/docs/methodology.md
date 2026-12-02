@@ -7,6 +7,23 @@ it.
 All agentic development methodology documentation in this firmware tree is
 maintained in English.
 
+## Measurement & Evidence Hard Rule (all roles)
+
+**Immutable.** Read and obey
+[`docs/measurement_evidence_hard_rule.md`](measurement_evidence_hard_rule.md).
+
+- **No claim without numbers** from technical tools (device STAT/KISS dumps,
+  saved logs, A/B counters, explicit build flags).
+- Human ears/eyes are observations only — never a substitute for metrics.
+- Forbidden: pleasing unverified answers, vibes PASS/CLOSED, proxy counters as
+  success when the handoff metric is e.g. `kiss_ok` / FCS-OK.
+- If unverified → label **UNVERIFIED** / **BLOCKED on measurement**; do not
+  invent a comforting story.
+
+This rule applies equally to architect, implementer, and tester. Lazy shortcuts
+here caused the demod and debug disasters; repeating them is a methodology
+defect.
+
 ## Role Boundary Check
 
 Before any agent edits files or runs commands, it must ask:
@@ -17,7 +34,15 @@ Before any agent edits files or runs commands, it must ask:
    handoff explicitly authorizes that file for this step.
 3. **Does the human's request combine multiple roles?** If yes, execute only
    your role's part and tell the human which agent should handle the rest.
-4. **Am I unsure?** Ask the human before proceeding. Do not guess.
+4. **Am I about to assert PASS/fail/cause without citing numbers?** If yes,
+   stop and attach measurements or mark UNVERIFIED (see hard rule above).
+5. **(Architect)** Am I about to hand “try X and see” as the cure for a FAIL
+   without discriminating tool evidence? If yes, stop — measurement handoff
+   first (`architect_science_hard_rule.md`).
+6. **(Architect)** Does the implementer handoff omit the Pico compute/RAM
+   budget box, or propose a catastrophic gutting while a higher ladder rung
+   is open? If yes, stop — rewrite per `architect_pico_budget_hard_rule.md`.
+7. **Am I unsure?** Ask the human before proceeding. Do not guess.
 
 Each workspace includes a role-specific guide:
 
@@ -44,6 +69,27 @@ implement it without hidden context and arrive at substantially similar code.
 If a requirement could be interpreted in more than one reasonable way, the
 architect must decide the intended structure, behavior, and validation criteria
 before handoff, or leave the item explicitly blocked as an open question.
+
+Acceptance criteria MUST name **numeric metrics and tools**. Architect prose
+MUST separate **measured fact** from **hypothesis**. Do not escalate design on
+unverified narrative (see Measurement & Evidence Hard Rule).
+
+**Science rule:** Obey
+[`docs/architect_science_hard_rule.md`](architect_science_hard_rule.md). The
+architect is **not** a guesser. Do not hand “try X and see” construction as
+the cure for a FAIL. Plans must be measured and tool-discriminated;
+otherwise the next handoff is **measurement**, not speculative code.
+Engineering and science — not pleasing text generation.
+
+**Fixture rule:** Obey
+[`docs/fixture_not_product_truth.md`](fixture_not_product_truth.md). Example
+audio is not absolute truth; do not lock demod decisions to the example set.
+Product = variable real AF + adaptability; fixtures are instruments.
+
+**Same-discriminator bits (D66):** Obey
+[`docs/same_discriminator_bits_hard_rule.md`](same_discriminator_bits_hard_rule.md).
+Never validate discriminator B on bit dumps from discriminator A; re-demod
+AF or take a new air dump from B.
 
 **Role boundary:** The architect documents and hands off. The architect does
 **not** implement firmware in `src/`, does **not** edit `CMakeLists.txt` or
@@ -95,6 +141,12 @@ Validates against criteria and human feedback:
 - Records commands, SDK/TinyUSB refs, chip/board, and hardware environment.
 - Separates human observations from technical conclusions.
 - Returns reproducible bugs to the architect.
+- Cites **numeric** dumps/logs for every PASS/FAIL/PARTIAL; never closes on
+  vibes (see Measurement & Evidence Hard Rule).
+- **Mission hard rule:** on FAIL/PARTIAL, deliver **critical analysis with
+  numbers and class-appropriate tools** — not cheap deductions that have
+  derailed development. See
+  [`docs/tester_mission_hard_rule.md`](tester_mission_hard_rule.md).
 
 **Role boundary:** The tester validates and reports evidence. The tester does
 **not** implement features or refactors in `src/`, does **not** rewrite

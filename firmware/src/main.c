@@ -28,11 +28,10 @@
 #include <string.h>
 
 #include "bsp/board_api.h"
-#include "afsk_bell202.h"
 #include "audio_adc.h"
 #include "audio_pwm.h"
 #include "cat_kenwood.h"
-#include "kiss_cdc.h"
+#include "mode4_tnc.h"
 #include "mode_led_pio.h"
 #include "mode_store.h"
 #include "ptt.h"
@@ -55,9 +54,8 @@ int main(void)
   ptt_init();
 
   if (device_mode_is_aprs_tnc()) {
-    /* No UAC2; KISS CDC + AFSK TX/RX modem. */
-    kiss_cdc_init();
-    afsk_init();
+    /* Mode 4 = pico-native (D87). No UAC2. */
+    mode4_init();
   } else {
     audio_pwm_init();
     audio_adc_init();
@@ -81,7 +79,7 @@ int main(void)
     tud_task(); // TinyUSB device task
     led_blinking_task();
     if (device_mode_is_aprs_tnc()) {
-      afsk_task();
+      mode4_task();
     } else {
       audio_task();
       vox_task();
@@ -106,7 +104,7 @@ void tud_umount_cb(void)
   vox_on_stream_stop();
   ptt_force_inactive();
   if (device_mode_is_aprs_tnc()) {
-    afsk_shutdown();
+    /* pico-native owns PTT; no afsk_shutdown. */
   } else {
     audio_pwm_stop();
     audio_adc_stop();

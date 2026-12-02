@@ -1,11 +1,21 @@
 #include "kiss_cdc.h"
 
 #include "afsk_bell202.h"
+#include "afsk_bits.h"
+#include "airrec.h"
 #include "board_config.h"
+#include "otnc_adc.h"
+#include "otnc_rx.h"
+#include "rx_capture.h"
+#include "rxplan_m0.h"
 
 #include "tusb.h"
 
+#include "pico/stdlib.h"
+
 #include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #define KISS_FEND  0xC0u
@@ -24,7 +34,7 @@
 #define KISS_CMD_RETURN     0xFFu
 
 #define KISS_FRAME_MAX 512
-#define ASCII_LINE_MAX 24
+#define ASCII_LINE_MAX 48
 
 static uint8_t s_txdelay;
 static uint8_t s_persist;
@@ -42,6 +52,9 @@ static size_t s_ascii_len;
 
 static uint32_t s_kiss_ok;
 static uint32_t s_kiss_drop;
+
+static bool s_inject_on;
+static uint32_t s_inject_left;
 
 static void kiss_apply_command(uint8_t cmd, const uint8_t *payload, size_t len) {
   const uint8_t code = (uint8_t)(cmd & 0x0Fu);
@@ -107,15 +120,98 @@ static void kiss_end_frame(void) {
   s_escape = false;
 }
 
+static void kiss_write_str(const char *s);
+
 static void kiss_ascii_end_line(void) {
   if (s_ascii_len == 0) {
     return;
   }
   s_ascii[s_ascii_len] = '\0';
-  if (strcmp(s_ascii, "RGNX STAT") == 0) {
+  if (strcmp(s_ascii, "RGNX STATUS") == 0 ||
+      strcmp(s_ascii, "RGNX status") == 0) {
+    /* D54: always-on observability (no decode claims). */
+    rxplan_m0_request_status();
+  } else if (strcmp(s_ascii, "RGNX STATS") == 0 ||
+             strcmp(s_ascii, "RGNX stats") == 0) {
+    /* F1 capture / tone stats. */
+    rx_capture_request_stats();
+  } else if (strcmp(s_ascii, "RGNX BURSTS") == 0 ||
+             strcmp(s_ascii, "RGNX bursts") == 0) {
+    /* F1_M1D: per-burst RAM snapshots. */
+    rx_capture_request_bursts();
+  } else if (strcmp(s_ascii, "RGNX BITS ARM") == 0 ||
+             strcmp(s_ascii, "RGNX bits arm") == 0) {
+    /* BITS1: raw channel bits, commit only while in_burst. */
+    afsk_bits_arm(AFSK_BITS_GATE_BURST);
+  } else if (strcmp(s_ascii, "RGNX BITS ARM ALL") == 0 ||
+             strcmp(s_ascii, "RGNX bits arm all") == 0) {
+    afsk_bits_arm(AFSK_BITS_GATE_ALL);
+  } else if (strcmp(s_ascii, "RGNX BITS DUMP") == 0 ||
+             strcmp(s_ascii, "RGNX bits dump") == 0) {
+    afsk_bits_request_dump();
+  } else if (strncmp(s_ascii, "RGNX AIRREC ARM", 15) == 0 ||
+             strncmp(s_ascii, "RGNX airrec arm", 15) == 0) {
+    /* D71: lossless ADC grabador. Optional seconds after ARM. */
+    uint32_t sec = 0u;
+    const char *p = s_ascii + 15;
+    while (*p == ' ') {
+      p++;
+    }
+    if (*p >= '0' && *p <= '9') {
+      while (*p >= '0' && *p <= '9') {
+        sec = sec * 10u + (uint32_t)(*p - '0');
+        p++;
+      }
+    }
+    airrec_arm(sec);
+  } else if (strcmp(s_ascii, "RGNX AIRREC STOP") == 0 ||
+             strcmp(s_ascii, "RGNX airrec stop") == 0) {
+    airrec_stop();
+  } else if (strcmp(s_ascii, "RGNX AIRREC STATUS") == 0 ||
+             strcmp(s_ascii, "RGNX airrec status") == 0) {
+    airrec_request_status();
+  } else if (strcmp(s_ascii, "RGNX CLRSTATS") == 0 ||
+             strcmp(s_ascii, "RGNX clrstats") == 0) {
+    rx_capture_clear_stats();
+  } else if (strncmp(s_ascii, "RGNX OTNC INJECT", 16) == 0 &&
+             (s_ascii[16] == '\0' || s_ascii[16] == ' ')) {
+    const char *p = s_ascii + 16;
+    uint32_t nbytes = 0;
+    bool any = false;
+    char line[64];
+    while (*p == ' ') {
+      p++;
+    }
+    while (*p >= '0' && *p <= '9') {
+      any = true;
+      nbytes = nbytes * 10u + (uint32_t)(*p - '0');
+      p++;
+    }
+    if (s_inject_on || !any || *p != '\0' ||
+        nbytes != OTNC_INJECT_STREAM_BYTES) {
+      kiss_write_str("RGNX OTNC INJECT ERR\n");
+    } else {
+      afsk_otnc_inject_prepare();
+      snprintf(line, sizeof(line),
+               "RGNX OTNC INJECT BEGIN nbytes=%lu\n",
+               (unsigned long)nbytes);
+      kiss_write_str(line);
+      s_inject_left = nbytes;
+      s_inject_on = true;
+    }
+  } else if (strcmp(s_ascii, "RGNX STAT") == 0) {
     afsk_rx_debug_request_dump();
   } else if (strcmp(s_ascii, "RGNX CLR") == 0) {
     afsk_rx_debug_clear();
+  } else if (strcmp(s_ascii, "RGNX BITCAP ARM") == 0) {
+    /* D52: legacy instrument; rebuild track does not extend it. */
+    afsk_bitcap_arm();
+  } else if (strcmp(s_ascii, "RGNX BITCAP DUMP") == 0) {
+    afsk_bitcap_request_dump();
+  } else if (strcmp(s_ascii, "RGNX CDTBYP ON") == 0 ||
+             strcmp(s_ascii, "RGNX CDTBYP OFF") == 0) {
+    /* D44 S2: DW path has no pico_tnc CDT gate (cdt_block=0). No-op. */
+    (void)0;
   }
   s_ascii_len = 0;
 }
@@ -142,6 +238,56 @@ static bool kiss_write_byte(uint8_t b) {
   return tud_cdc_write_char(b) == 1;
 }
 
+static void kiss_write_str(const char *s) {
+  size_t off;
+  size_t n;
+  absolute_time_t deadline;
+  if (s == NULL || !tud_cdc_connected()) {
+    return;
+  }
+  n = strlen(s);
+  off = 0;
+  deadline = make_timeout_time_ms(500);
+  while (off < n && tud_cdc_connected()) {
+    uint32_t avail = tud_cdc_write_available();
+    uint32_t chunk;
+    uint32_t w;
+    if (time_reached(deadline)) {
+      break;
+    }
+    if (avail == 0u) {
+      tud_cdc_write_flush();
+      busy_wait_us(50);
+      continue;
+    }
+    chunk = (uint32_t)(n - off);
+    if (chunk > avail) {
+      chunk = avail;
+    }
+    w = tud_cdc_write(s + off, chunk);
+    if (w == 0u) {
+      tud_cdc_write_flush();
+      continue;
+    }
+    off += w;
+  }
+  tud_cdc_write_flush();
+}
+
+static void kiss_inject_end(void) {
+  uint32_t ok = 0, bad = 0, bits = 0, abort_n = 0;
+  char line[96];
+  otnc_rx_dbg_get(&ok, &bad, &bits, &abort_n);
+  snprintf(line, sizeof(line),
+           "RGNX OTNC INJECT END ok=%lu bad_fcs=%lu bits=%lu samples=%lu\n",
+           (unsigned long)ok, (unsigned long)bad, (unsigned long)bits,
+           (unsigned long)(OTNC_INJECT_STREAM_BYTES / 2u));
+  kiss_write_str(line);
+  afsk_otnc_inject_finish();
+  s_inject_on = false;
+  s_inject_left = 0;
+}
+
 static bool kiss_write_escaped(uint8_t b) {
   if (b == KISS_FEND) {
     return kiss_write_byte(KISS_FESC) && kiss_write_byte(KISS_TFEND);
@@ -164,6 +310,8 @@ void kiss_cdc_init(void) {
   s_ascii_len = 0;
   s_kiss_ok = 0;
   s_kiss_drop = 0;
+  s_inject_on = false;
+  s_inject_left = 0;
 }
 
 void kiss_cdc_feed(const uint8_t *data, size_t len) {
@@ -172,6 +320,23 @@ void kiss_cdc_feed(const uint8_t *data, size_t len) {
   }
 
   for (size_t i = 0; i < len; i++) {
+    if (s_inject_on) {
+      size_t remain = len - i;
+      size_t take = remain;
+      if ((uint32_t)take > s_inject_left) {
+        take = (size_t)s_inject_left;
+      }
+      if (take > 0u) {
+        afsk_otnc_inject_bytes(data + i, take);
+        s_inject_left -= (uint32_t)take;
+        i += take - 1u;
+      }
+      if (s_inject_left == 0u) {
+        kiss_inject_end();
+      }
+      continue;
+    }
+
     const uint8_t b = data[i];
 
     if (b == KISS_FEND) {

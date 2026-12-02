@@ -1,16 +1,24 @@
 #include "afsk_bell202.h"
 
-#include "afsk_aplus.h"
+#include "bitcap.h"
 #include "board_config.h"
 #include "hdlc_ax25.h"
+#include "otnc_adc.h"
+#include "otnc_rx.h"
 #include "kiss_cdc.h"
 #include "mode_led_pio.h"
 #include "ptt.h"
+#include "afsk_bits.h"
+#include "airrec.h"
+#include "rx_capture.h"
+#include "rxplan_m0.h"
 
 #include "hardware/adc.h"
 #include "hardware/gpio.h"
 #include "hardware/pwm.h"
 #include "hardware/sync.h"
+#include "pico/critical_section.h"
+#include "pico/multicore.h"
 #include "pico/stdlib.h"
 #include "tusb.h"
 
@@ -26,9 +34,11 @@
 #define AFSK_TX_BASE_US ((1000000u / BOARD_AFSK_SAMPLE_RATE_HZ))
 #define AFSK_TX_REM_INC ((1000000u % BOARD_AFSK_SAMPLE_RATE_HZ))
 
-/* RX Bresenham @ 24000 Hz (D31 A+) */
-#define AFSK_RX_BASE_US ((1000000u / BOARD_AFSK_RX_SAMPLE_RATE_HZ))
-#define AFSK_RX_REM_INC ((1000000u % BOARD_AFSK_RX_SAMPLE_RATE_HZ))
+/* RX Bresenham @ 24 kHz (D44 S2 / D45 S2R Direwolf) */
+/* D85: RX clock is ADC clkdiv+DMA, not this alarm grid. */
+
+/* ADC ISR (core0) → FIFO; continuous demod drain on core1 (D45 P0). */
+#define AFSK_RX_FIFO_N 2048U
 
 static const int16_t s_sine[256] = {
     0, 804, 1608, 2410, 3212, 4011, 4808, 5602, 6393, 7179, 7962, 8739, 9512, 10278, 11039, 11793,
@@ -64,6 +74,9 @@ static int32_t s_tx_rem;
 static alarm_id_t s_rx_alarm;
 static bool s_rx_alarm_on;
 static int32_t s_rx_rem;
+/* D50 FS1: next ADC deadline (absolute). Avoids “delay from now” rate loss. */
+static absolute_time_t s_rx_next_fire;
+static volatile uint32_t s_rx_catchup_n;
 
 static afsk_state_t s_state;
 static uint32_t s_phase;
@@ -92,6 +105,19 @@ static size_t s_rx_q_len[AFSK_RX_Q_SLOTS];
 static volatile uint8_t s_rx_q_w;
 static volatile uint8_t s_rx_q_r;
 static volatile uint8_t s_rx_q_n;
+
+static volatile uint16_t s_rx_fifo[AFSK_RX_FIFO_N];
+static volatile uint16_t s_rx_fifo_w;
+static volatile uint16_t s_rx_fifo_r;
+static volatile uint32_t s_rx_fifo_drop;
+static volatile uint32_t s_rx_fifo_hwm;
+static volatile uint32_t s_rx_drain_n;
+static critical_section_t s_fifo_cs;
+static critical_section_t s_rx_q_cs;
+static volatile bool s_demod_hold;
+static volatile bool s_demod_idle;
+static volatile bool s_core1_running;
+static volatile bool s_pkt_led_req;
 
 /* D39/D40: MODE_LED packet blink (FCS-only, long OFF) + D38 STAT debug. */
 typedef enum {
@@ -214,7 +240,9 @@ static void afsk_rx_queue_frame(const uint8_t *payload, size_t len) {
     kiss_cdc_dbg_note_drop();
     return;
   }
+  critical_section_enter_blocking(&s_rx_q_cs);
   if (s_rx_q_n >= AFSK_RX_Q_SLOTS) {
+    critical_section_exit(&s_rx_q_cs);
     kiss_cdc_dbg_note_drop();
     return;
   }
@@ -223,18 +251,51 @@ static void afsk_rx_queue_frame(const uint8_t *payload, size_t len) {
   s_rx_q_len[slot] = len;
   s_rx_q_w = (uint8_t)((slot + 1u) % AFSK_RX_Q_SLOTS);
   s_rx_q_n++;
+  critical_section_exit(&s_rx_q_cs);
 }
 
 static void afsk_on_rx_frame(const uint8_t *payload, size_t len, void *user) {
   (void)user;
   afsk_rx_queue_frame(payload, len);
-  /* D40.2: FCS-OK → long OFF (250) + 3 s hold. */
-  afsk_af_led_arm_packet(AF_LED_REASON_FCS);
+  /* LED arm on core0 — this callback runs on core1 after S2R. */
+  s_pkt_led_req = true;
+}
+
+static void afsk_demod_pause(void) {
+  if (!s_core1_running) {
+    return;
+  }
+  s_demod_hold = true;
+  while (!s_demod_idle) {
+    tight_loop_contents();
+  }
+  otnc_adc_drop_ready();
+}
+
+static bool s_otnc_inject_lock;
+
+static void afsk_demod_resume(void) {
+  otnc_adc_drop_ready();
+  if (s_otnc_inject_lock) {
+    return;
+  }
+  s_demod_hold = false;
+}
+
+static void afsk_fifo_flush_locked(void) {
+  s_rx_fifo_r = s_rx_fifo_w;
 }
 
 static void afsk_begin_tx(void) {
   s_state = AFSK_TX;
-  afsk_aplus_reset();
+  /* AIRREC (if any) pauses capture; DW demod pauses while TX owns AF out. */
+  rx_capture_pause();
+  afsk_demod_pause();
+  critical_section_enter_blocking(&s_fifo_cs);
+  afsk_fifo_flush_locked();
+  critical_section_exit(&s_fifo_cs);
+  otnc_rx_reset();
+  afsk_demod_resume();
   ptt_set_active(true);
 }
 
@@ -245,7 +306,10 @@ static void afsk_finish_tx(void) {
   s_bit_i = 0;
   afsk_pwm_idle();
   ptt_set_active(false);
-  afsk_aplus_reset();
+  afsk_demod_pause();
+  otnc_rx_reset();
+  afsk_demod_resume();
+  adc_select_input(BOARD_ADC_INPUT_INDEX);
 
   if (s_tx_alarm_on && s_tx_alarm > 0) {
     cancel_alarm(s_tx_alarm);
@@ -259,6 +323,7 @@ static void afsk_finish_tx(void) {
   } else {
     s_state = AFSK_IDLE;
   }
+  rx_capture_resume();
 }
 
 static void afsk_tx_sample(void) {
@@ -316,47 +381,107 @@ static void afsk_start_tx_alarm(void) {
   s_tx_alarm_on = (s_tx_alarm > 0);
 }
 
-static int64_t afsk_rx_alarm_cb(alarm_id_t id, void *user_data) {
-  (void)id;
-  (void)user_data;
-
-  if (s_state != AFSK_TX) {
-    /* D31: 12-bit ADC → A+ float path @ 24 kHz. */
-    const uint16_t raw12 = adc_read();
-    if (!s_af_adc_init) {
-      s_af_adc_min = raw12;
-      s_af_adc_max = raw12;
-      s_af_adc_init = true;
-    } else {
-      if (raw12 < s_af_adc_min) {
-        s_af_adc_min = raw12;
-      }
-      if (raw12 > s_af_adc_max) {
-        s_af_adc_max = raw12;
-      }
-    }
-    afsk_aplus_process_adc12(raw12);
+static uint16_t afsk_rx_fifo_depth_locked(void) {
+  const uint16_t w = s_rx_fifo_w;
+  const uint16_t r = s_rx_fifo_r;
+  if (w >= r) {
+    return (uint16_t)(w - r);
   }
-
-  s_rx_rem += (int32_t)AFSK_RX_REM_INC;
-  int64_t delay = -((int64_t)AFSK_RX_BASE_US);
-  if (s_rx_rem >= (int32_t)BOARD_AFSK_RX_SAMPLE_RATE_HZ) {
-    s_rx_rem -= (int32_t)BOARD_AFSK_RX_SAMPLE_RATE_HZ;
-    delay -= 1;
-    s_dbg_t_rx_b++;
-  } else {
-    s_dbg_t_rx_a++;
-  }
-  return delay;
+  return (uint16_t)(AFSK_RX_FIFO_N - r + w);
 }
 
-static void afsk_ensure_rx_timer(void) {
-  if (s_rx_alarm_on) {
+static void afsk_rx_fifo_push(uint16_t raw12) {
+  critical_section_enter_blocking(&s_fifo_cs);
+  const uint16_t next = (uint16_t)((s_rx_fifo_w + 1u) % AFSK_RX_FIFO_N);
+  if (next == s_rx_fifo_r) {
+    s_rx_fifo_drop++;
+    critical_section_exit(&s_fifo_cs);
     return;
   }
-  s_rx_rem = 0;
-  s_rx_alarm = add_alarm_in_us((int64_t)AFSK_RX_BASE_US, afsk_rx_alarm_cb, NULL, true);
-  s_rx_alarm_on = (s_rx_alarm > 0);
+  s_rx_fifo[s_rx_fifo_w] = raw12;
+  s_rx_fifo_w = next;
+  {
+    const uint16_t depth = afsk_rx_fifo_depth_locked();
+    if (depth > s_rx_fifo_hwm) {
+      s_rx_fifo_hwm = depth;
+    }
+  }
+  critical_section_exit(&s_fifo_cs);
+}
+
+/* Returns false if FIFO empty. */
+static bool afsk_rx_fifo_pop(uint16_t *out) {
+  critical_section_enter_blocking(&s_fifo_cs);
+  if (s_rx_fifo_r == s_rx_fifo_w) {
+    critical_section_exit(&s_fifo_cs);
+    return false;
+  }
+  *out = s_rx_fifo[s_rx_fifo_r];
+  s_rx_fifo_r = (uint16_t)((s_rx_fifo_r + 1u) % AFSK_RX_FIFO_N);
+  critical_section_exit(&s_fifo_cs);
+  return true;
+}
+
+static void __not_in_flash_func(afsk_demod_core1)(void) {
+  for (;;) {
+    if (s_demod_hold) {
+      s_demod_idle = true;
+      tight_loop_contents();
+      continue;
+    }
+    s_demod_idle = false;
+
+    /* D85: one OpenTNC buffer (1024 ADC → 256 demod) per DMA ready. */
+    const uint32_t n = otnc_adc_service();
+    if (n == 0u) {
+      tight_loop_contents();
+      continue;
+    }
+    s_rx_drain_n += n;
+  }
+}
+
+void afsk_otnc_inject_prepare(void) {
+  s_otnc_inject_lock = true;
+  afsk_demod_pause();
+  otnc_adc_stop();
+  otnc_adc_inject_reset_fill();
+  otnc_rx_reset();
+  otnc_rx_dbg_clear();
+}
+
+void afsk_otnc_inject_bytes(const uint8_t *data, size_t len) {
+  otnc_adc_inject_bytes(data, len);
+}
+
+void afsk_otnc_inject_finish(void) {
+  otnc_adc_inject_reset_fill();
+  otnc_adc_drop_ready();
+  otnc_adc_start();
+  s_otnc_inject_lock = false;
+  afsk_demod_resume();
+}
+
+bool afsk_otnc_inject_active(void) {
+  return s_otnc_inject_lock;
+}
+
+void afsk_dw_rx_suspend_for_capture(void) {
+  otnc_adc_stop();
+  afsk_demod_pause();
+  critical_section_enter_blocking(&s_fifo_cs);
+  afsk_fifo_flush_locked();
+  critical_section_exit(&s_fifo_cs);
+}
+
+void afsk_dw_rx_resume_from_capture(void) {
+  otnc_rx_reset();
+  critical_section_enter_blocking(&s_fifo_cs);
+  afsk_fifo_flush_locked();
+  critical_section_exit(&s_fifo_cs);
+  otnc_adc_drop_ready();
+  otnc_adc_start();
+  afsk_demod_resume();
 }
 
 static void afsk_csma_enter(void) {
@@ -423,18 +548,40 @@ void afsk_init(void) {
   s_af_last_active = false;
   s_af_last_clip = false;
   s_af_led_next = make_timeout_time_ms(BOARD_MODE4_AF_UPDATE_MS);
+  s_rx_fifo_w = 0;
+  s_rx_fifo_r = 0;
+  s_rx_fifo_drop = 0;
+  s_rx_fifo_hwm = 0;
+  s_rx_drain_n = 0;
+  s_rx_catchup_n = 0;
+  s_demod_hold = false;
+  s_demod_idle = false;
+  s_pkt_led_req = false;
+  critical_section_init(&s_fifo_cs);
+  critical_section_init(&s_rx_q_cs);
   /* D39: mode entry → baseline 150/150. */
   afsk_af_led_force_baseline(AF_LED_REASON_NONE);
 
-  afsk_aplus_init(afsk_on_rx_frame, NULL);
-  afsk_ensure_rx_timer();
+  /*
+   * D83: Mode-4 RX = OpenTNC demod-4 @ 38400→9600. AIRREC still uses
+   * rx_capture @ 26400 while OTNC RX is suspended.
+   */
+  otnc_rx_init(afsk_on_rx_frame, NULL);
+  rx_capture_init();
+  multicore_launch_core1(afsk_demod_core1);
+  s_core1_running = true;
+  otnc_adc_start();
 }
 
 void afsk_rx_debug_clear(void) {
   s_dbg_t_rx_a = 0;
   s_dbg_t_rx_b = 0;
   s_dbg_dump_fail_sticky = false;
-  afsk_aplus_dbg_clear();
+  s_rx_fifo_drop = 0;
+  s_rx_fifo_hwm = 0;
+  s_rx_drain_n = 0;
+  s_rx_catchup_n = 0;
+  otnc_rx_dbg_clear();
   kiss_cdc_dbg_clear();
   /* D39: CLR clears packet hold → baseline 150/150. */
   afsk_af_led_force_baseline(AF_LED_REASON_CLR);
@@ -443,6 +590,17 @@ void afsk_rx_debug_clear(void) {
 void afsk_rx_debug_request_dump(void) {
   s_dbg_dump_req = true;
 }
+
+void afsk_bitcap_arm(void) {
+  bitcap_arm();
+}
+
+void afsk_bitcap_request_dump(void) {
+  bitcap_request_dump();
+}
+
+static bool afsk_cdc_write_str(const char *s); /* used by BITCAP dump */
+static void afsk_bitcap_dump_now(void);
 
 static bool afsk_cdc_write_str(const char *s) {
   if (s == NULL || !tud_cdc_connected()) {
@@ -491,57 +649,122 @@ static bool afsk_cdc_write_str(const char *s) {
   return true;
 }
 
+static void afsk_bitcap_dump_layer(const char *tag, const uint8_t *buf,
+                                   uint32_t nbits) {
+  static const char H[] = "0123456789abcdef";
+  char line[96];
+  const uint32_t nbytes = (nbits + 7u) / 8u;
+  uint32_t off = 0;
+
+  while (off < nbytes) {
+    uint32_t chunk = nbytes - off;
+    size_t o = 0;
+    uint32_t i;
+    if (chunk > 32u) {
+      chunk = 32u;
+    }
+    o = (size_t)snprintf(line, sizeof(line), "RGNXDBG BIT%s ", tag);
+    for (i = 0; i < chunk && (o + 2u) < sizeof(line); i++) {
+      line[o++] = H[(buf[off + i] >> 4) & 0xFu];
+      line[o++] = H[buf[off + i] & 0xFu];
+    }
+    if (o + 1u < sizeof(line)) {
+      line[o++] = '\n';
+      line[o] = '\0';
+    }
+    (void)afsk_cdc_write_str(line);
+    off += chunk;
+  }
+}
+
+static void afsk_bitcap_dump_now(void) {
+  const uint8_t *raw = NULL;
+  const uint8_t *hdlc = NULL;
+  uint32_t n = 0;
+  char hdr[96];
+
+  bitcap_clear_dump_req();
+  bitcap_disarm();
+  bitcap_get(&raw, &hdlc, &n);
+
+  snprintf(hdr, sizeof(hdr),
+           "RGNXDBG BITCAP raw_n=%lu hdlc_n=%lu fs_bit=1200 cap=%lu\n",
+           (unsigned long)n, (unsigned long)n, (unsigned long)BITCAP_NBITS);
+  (void)afsk_cdc_write_str(hdr);
+  if (raw != NULL) {
+    afsk_bitcap_dump_layer("raw", raw, n);
+  }
+  if (hdlc != NULL) {
+    afsk_bitcap_dump_layer("hdlc", hdlc, n);
+  }
+  (void)afsk_cdc_write_str("RGNXDBG BITEND\n");
+}
+
 static void afsk_rx_debug_dump_now(void) {
   char line[192];
-  afsk_aplus_dbg_t d;
   bool complete = true;
   const uint32_t prev_fail = s_dbg_dump_fail_sticky ? 1u : 0u;
   uint32_t led_off = 0;
   uint32_t led_gap = 0;
   uint32_t led_tick = 0;
   bool led_good = false;
+  uint32_t ok = 0, bad = 0, bits = 0, abort_n = 0;
+  const uint16_t amin = s_af_adc_init ? s_af_adc_min : 0;
+  const uint16_t amax = s_af_adc_init ? s_af_adc_max : 0;
+  const int32_t amid = ((int32_t)amin + (int32_t)amax) / 2;
+  const uint32_t dcd = otnc_rx_dcd() ? 1u : 0u;
 
-  afsk_aplus_dbg_get(&d);
+  otnc_rx_dbg_get(&ok, &bad, &bits, &abort_n);
   mode_led_pio_af_dbg_get(&led_off, &led_gap, &led_tick, &led_good);
 
-  const int32_t amid = (d.adc_min + d.adc_max) / 2;
-  const uint32_t dcd = d.dcd ? 1u : 0u;
+  {
+    uint16_t depth;
+    critical_section_enter_blocking(&s_fifo_cs);
+    depth = afsk_rx_fifo_depth_locked();
+    critical_section_exit(&s_fifo_cs);
+    snprintf(line, sizeof(line),
+             "RGNXDBG L0 dcd=%lu adc_min=%u adc_max=%u adc_mid=%ld "
+             "adc_pp=%lu fifo_drop=%lu fifo_depth=%u fifo_hwm=%lu "
+             "drain_n=%lu catchup_n=%lu fs_hz=%lu\n",
+             (unsigned long)dcd, (unsigned)amin, (unsigned)amax, (long)amid,
+             (unsigned long)((amax >= amin) ? (amax - amin) : 0u),
+             (unsigned long)s_rx_fifo_drop, (unsigned)depth,
+             (unsigned long)s_rx_fifo_hwm, (unsigned long)s_rx_drain_n,
+             (unsigned long)s_rx_catchup_n,
+             (unsigned long)BOARD_AFSK_RX_SAMPLE_RATE_HZ);
+    complete = afsk_cdc_write_str(line) && complete;
+  }
+
+  {
+    /* D83 OpenTNC demod-4. */
+    snprintf(line, sizeof(line),
+             "RGNXDBG Lotnc rx=otnc adc_fs=%d demod_fs=%d decim=%d "
+             "eq_chains=3 clkdiv=1249 dma_overrun=%lu core1=1\n",
+             otnc_rx_adc_rate(), otnc_rx_demod_rate(), otnc_rx_oversampling(),
+             (unsigned long)otnc_adc_overruns());
+    complete = afsk_cdc_write_str(line) && complete;
+  }
 
   snprintf(line, sizeof(line),
-           "RGNXDBG L0 dcd=%lu adc_min=%ld adc_max=%ld adc_mid=%ld "
-           "m=%.3f s=%.3f\n",
-           (unsigned long)dcd, (long)d.adc_min, (long)d.adc_max, (long)amid,
-           (double)d.m_amp, (double)d.s_amp);
+           "RGNXDBG L2 bits=%lu abort=%lu bad_fcs=%lu ok=%lu "
+           "bitcap_n=%lu bitcap_arm=%u\n",
+           (unsigned long)bits, (unsigned long)abort_n, (unsigned long)bad,
+           (unsigned long)ok, (unsigned long)bitcap_n(),
+           bitcap_armed() ? 1u : 0u);
   complete = afsk_cdc_write_str(line) && complete;
 
   snprintf(line, sizeof(line),
-           "RGNXDBG L1 flag=%lu entered=%lu dup_drop=%lu last_sl=%u\n",
-           (unsigned long)d.flag_hunt, (unsigned long)d.entered_data,
-           (unsigned long)d.dup_drop, (unsigned)d.last_slicer);
-  complete = afsk_cdc_write_str(line) && complete;
-
-  snprintf(line, sizeof(line),
-           "RGNXDBG L2 bits=%lu abort=%lu bad_fcs=%lu ok=%lu\n",
-           (unsigned long)d.bits, (unsigned long)d.abort,
-           (unsigned long)d.bad_fcs, (unsigned long)d.ok);
-  complete = afsk_cdc_write_str(line) && complete;
-
-  snprintf(line, sizeof(line),
-           "RGNXDBG L3 kiss_ok=%lu kiss_drop=%lu ok0=%lu ok1=%lu ok2=%lu "
-           "ok3=%lu ok4=%lu\n",
+           "RGNXDBG L3 kiss_ok=%lu kiss_drop=%lu\n",
            (unsigned long)kiss_cdc_dbg_kiss_ok(),
-           (unsigned long)kiss_cdc_dbg_kiss_drop(),
-           (unsigned long)d.ok_per[0], (unsigned long)d.ok_per[1],
-           (unsigned long)d.ok_per[2], (unsigned long)d.ok_per[3],
-           (unsigned long)d.ok_per[4]);
+           (unsigned long)kiss_cdc_dbg_kiss_drop());
   complete = afsk_cdc_write_str(line) && complete;
 
   snprintf(line, sizeof(line),
            "RGNXDBG Lclk spb_x100=2000 t_a=%lu t_b=%lu tx_busy=%lu "
-           "dump_fail=%lu n_sl=%u\n",
+           "dump_fail=%lu\n",
            (unsigned long)s_dbg_t_rx_a, (unsigned long)s_dbg_t_rx_b,
            (unsigned long)(afsk_tx_busy() ? 1u : 0u),
-           (unsigned long)prev_fail, (unsigned)AFSK_APLUS_N_SLICERS);
+           (unsigned long)prev_fail);
   complete = afsk_cdc_write_str(line) && complete;
 
   /* D38: AF / packet-quality LED metric + PIO OFF timer. */
@@ -574,6 +797,7 @@ static void afsk_rx_debug_dump_now(void) {
 }
 
 void afsk_shutdown(void) {
+  rx_capture_stop();
   if (s_rx_alarm_on && s_rx_alarm > 0) {
     cancel_alarm(s_rx_alarm);
   }
@@ -588,6 +812,13 @@ void afsk_shutdown(void) {
   s_pending_valid = false;
   s_nbits = 0;
   s_rx_q_n = 0;
+  if (s_core1_running) {
+    afsk_demod_pause();
+    multicore_reset_core1();
+    s_core1_running = false;
+    s_demod_hold = false;
+    s_demod_idle = false;
+  }
   afsk_pwm_idle();
   ptt_force_inactive();
 }
@@ -597,7 +828,7 @@ bool afsk_tx_busy(void) {
 }
 
 bool afsk_dcd(void) {
-  return afsk_aplus_dcd();
+  return otnc_rx_dcd();
 }
 
 bool afsk_tx_queue_frame(const uint8_t *payload, size_t len) {
@@ -675,19 +906,57 @@ static void afsk_af_led_update(void) {
 }
 
 void afsk_task(void) {
-  if (s_dbg_dump_req) {
-    s_dbg_dump_req = false;
-    afsk_rx_debug_dump_now();
+  /*
+   * D79 live decode: keep core0 light while DW core1 demod runs @ 24 kHz.
+   * Only touch capture/AIRREC machinery when that instrument is active
+   * (was always-on poll after F1_M1 — XIP/USB pressure vs RT2).
+   */
+  if (airrec_armed()) {
+    rx_capture_poll();
+    airrec_poll();
+    if (airrec_status_pending()) {
+      airrec_status_dump_now();
+    }
+  } else if (rx_capture_stats_pending() || rx_capture_bursts_pending() ||
+             afsk_bits_dump_pending()) {
+    rx_capture_poll();
   }
 
+  if (!airrec_quiet()) {
+    if (rxplan_m0_status_pending()) {
+      rxplan_m0_status_dump_now();
+    }
+    if (rx_capture_stats_pending()) {
+      rx_capture_stats_dump_now();
+    }
+    if (rx_capture_bursts_pending()) {
+      rx_capture_bursts_dump_now();
+    }
+    if (afsk_bits_dump_pending()) {
+      afsk_bits_dump_now();
+    }
+    if (s_dbg_dump_req) {
+      s_dbg_dump_req = false;
+      afsk_rx_debug_dump_now();
+    }
+    if (bitcap_dump_pending()) {
+      afsk_bitcap_dump_now();
+    }
+  }
+
+  if (s_pkt_led_req) {
+    s_pkt_led_req = false;
+    /* D40.2: FCS-OK → long OFF (250) + 3 s hold. */
+    afsk_af_led_arm_packet(AF_LED_REASON_FCS);
+  }
   afsk_af_led_update();
 
   for (;;) {
     uint8_t local[AFSK_FRAME_MAX];
     size_t len = 0;
-    uint32_t ints = save_and_disable_interrupts();
+    critical_section_enter_blocking(&s_rx_q_cs);
     if (s_rx_q_n == 0) {
-      restore_interrupts(ints);
+      critical_section_exit(&s_rx_q_cs);
       break;
     }
     const uint8_t slot = s_rx_q_r;
@@ -695,8 +964,12 @@ void afsk_task(void) {
     memcpy(local, s_rx_q[slot], len);
     s_rx_q_r = (uint8_t)((slot + 1u) % AFSK_RX_Q_SLOTS);
     s_rx_q_n--;
-    restore_interrupts(ints);
+    critical_section_exit(&s_rx_q_cs);
     kiss_cdc_send_frame(local, len);
+  }
+
+  if (s_otnc_inject_lock) {
+    return;
   }
 
   if (s_state != AFSK_WAIT_CSMA || !s_pending_valid) {

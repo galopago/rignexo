@@ -1,6 +1,7 @@
 #ifndef HDLC_AX25_H
 #define HDLC_AX25_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,12 +27,31 @@ size_t hdlc_tx_build_bits(const uint8_t *payload, size_t payload_len,
                           unsigned opening_flags, unsigned closing_flags,
                           uint8_t *out_bits, size_t out_cap);
 
+#ifndef HDLC_RX_BUF_MAX
+#define HDLC_RX_BUF_MAX 514U /* 512 body + 2 FCS */
+#endif
+
+/* Independent HDLC RX state — required for Direwolf multi-slicer (A+). */
+typedef struct {
+  uint8_t buf[HDLC_RX_BUF_MAX];
+  size_t len;
+  uint8_t byte;
+  unsigned bitcount;
+  unsigned ones;
+  bool in_frame;
+} hdlc_rx_ctx_t;
+
+void hdlc_rx_ctx_reset(hdlc_rx_ctx_t *ctx);
+hdlc_rx_event_t hdlc_rx_ctx_bit(hdlc_rx_ctx_t *ctx, unsigned bit,
+                                const uint8_t **payload, size_t *len);
+
 void hdlc_rx_reset(void);
 
 /*
  * Feed one HDLC bit (after NRZI decode). On FRAME_OK / FRAME_BAD_FCS,
  * *payload / *len point at assembled bytes without FCS when OK.
  * Pointer valid until next hdlc_rx_bit / hdlc_rx_reset.
+ * Single-stream wrapper around one internal ctx (legacy / 1-slicer).
  */
 hdlc_rx_event_t hdlc_rx_bit(unsigned bit, const uint8_t **payload, size_t *len);
 

@@ -16,16 +16,40 @@ Before starting any task in this file, run the **Role Boundary Check**:
 
 Active / recent handoffs:
 
-- **`RGNX_FW_MODE4_PKT_LED_TWEAK2`** — D40.2: **250/50** + hold 3 s
-  (constants only). Implementer **pending**. Needs *act as implementer*.
-- `RGNX_FW_MODE4_PKT_LED_TWEAK` — D40.1 landed (240/60); superseded by TWEAK2.
-- `RGNX_FW_MODE4_PKT_LED_LONG` — D40.0 landed (220/80).
-- `RGNX_FW_MODE4_PKT_LED` — D39 landed (short OFF); polarity **superseded by D40**.
-- `RGNX_FW_MODE4_AF_LED_DEBUG` — D38 landed (keep dump).
-- D36/D37 polarity/assist — superseded by D39/D40.
-- `RGNX_FW_APRS_TNC_RX_REVERT_D31` — D33 revert (as status in implementer).
-- `RGNX_FW_APRS_TNC_RX_WEAK` — D32 **CLOSED FAIL / REGRESS**.
-- `RGNX_FW_APRS_TNC_RX_APLUS` — D31 A+ live baseline.
+- **D87 — Mode 4 = `pico-native` TNC verbatim (2026-12-01).** Contract
+  `docs/mode4_pico_native_adoption.md`; hash list
+  `docs/mode4_pico_native_snapshot.sha256`. Order: implementer `M4_PICO_NATIVE1`
+  (RP2350, ready) → tester G1–G5; tester G0 baseline in parallel. RP2040 gated by **R0**. D83/D85 sampler plan superseded.
+  Host A/B (same 4 608 000-sample stream): pico-native `frames_cb=3` at chunk
+  128/1024/4096 = RIGNEXO `ok=3`; cause of D85 `ok=0` still **not isolated**.
+- **D54 — Rebuild RX from zero** per `plan_aprs_rp2040_llm.md`.
+  Backlog: `backlog_aprs_rx_plan.md`. No DW fine-tune.
+- **WITHDRAWN `OTNC_INJECT1` (D86):** no WAV/bit injection in place of the
+  radio ADC. `docs/no_adc_inject_hard_rule.md`. Do not run it.
+- **D85 AIR FAIL:** `otnc_d85_air_20261130_193829.log` — `clkdiv=1249`
+  `dma_overrun=0` drain **38396 Hz**, `ok=0` `bad_fcs=1912` `bits=132951`.
+  Same HDLC class as the alarm soak (`bad_fcs=1958`). Sample clock was
+  not the `ok=0` variable.
+- **D85 code landed, air FAIL:** `clkdiv=1249`, DMA 1024×2, one demod of
+  256 per buffer. Air log above. Not the cure for `ok=0`.
+- **RELEASED (D83):** `RXPLAN_OTNC_KISS1` — demod‑4 landed; sampler deviated
+  to `afsk_rx_alarm_cb` (no `adc_set_clkdiv` in `src/`). D85 corrects that.
+  Evidence: `evidence_opentnc_rx_metrics_20261128.md`
+- **HARD:** no guess‑Fs demods; OpenTNC metrics are the budget proof for this
+  algorithm. No WiFi / no on‑device AX.25 routing.
+- Prior DW Mode‑4 RX thrash: superseded for product RX (history kept).
+- **DONE:** FRAME1 measured **NO** on air bits; F3_M6 YES; BITS1 rate; F1_M1D.
+- **DEFERRED:** F1_M2 WAV.
+- **M1C:** tone detector air `burst_n=4`, sticky fixed — briefing
+  `briefing_F1_M1C_to_M1D_2026-11-24.md`.
+- **FAIL class:** `RXPLAN_F1_M1B` wideband collapse.
+- **PARTIAL:** `RXPLAN_F1_M1` Fs/overrun PASS.
+- **DONE:** `RXPLAN_F0_M0` M0 PASS.
+- **WITHDRAWN:** BITCAP2, DEC1-as-cure, DW fine-tune.
+- **D53** human-gated releases still apply for later ladder steps.
+- **D51** fixture≠product; **D49** science; **D48** tester mission.
+- Product CLOSE (decode): `fifo_drop≈0` ∧ `kiss_ok≥1` on live variable AF.
+- **D43** measurement hard rule; D44.1 glue≠fake demod.
 - `RGNX_FW_APRS_TNC_TX` / `MODE_SHELL` — tester CLOSED PASS.
 - CAT IF Hamlib — as prior (implementer reported done; tester as needed).
 - `RGNX_FW_CAT_STATE_RAM_V1` — implemented; Linux suite PASS; app CAT FAIL

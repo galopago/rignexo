@@ -28,7 +28,6 @@
 #include "tusb.h"
 #include "common.h"
 #include "cat_kenwood.h"
-#include "kiss_cdc.h"
 #include "mode_store.h"
 
 // Invoked when CDC interface received data from host
@@ -40,17 +39,17 @@ void tud_cdc_rx_cb(uint8_t itf) {
     return;
   }
 
+  /* D87: Mode 4 reads CDC in mode4_task (pico-native poll). Do not drain here. */
+  if (device_mode_is_aprs_tnc()) {
+    return;
+  }
+
   if (tud_cdc_available() == 0) {
     return;
   }
 
   count = tud_cdc_n_read(itf, buf, sizeof(buf));
   if (count == 0) {
-    return;
-  }
-
-  if (device_mode_is_aprs_tnc()) {
-    kiss_cdc_feed(buf, count);
     return;
   }
 

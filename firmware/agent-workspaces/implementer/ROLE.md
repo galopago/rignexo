@@ -1,8 +1,23 @@
 # Implementer Role Guide
 
-Read `../../AGENTS.md` and `../../docs/methodology.md` first. Architecture tasks
-in a mixed plan are delivered by the architect as docs/handoff only; **you** own
-firmware source under the handoff (`docs/architect_role_hard_stop.md`).
+Read `../../AGENTS.md`, `../../docs/methodology.md`, and
+[`docs/measurement_evidence_hard_rule.md`](../../docs/measurement_evidence_hard_rule.md)
+first. Architecture tasks in a mixed plan are delivered by the architect as
+docs/handoff only; **you** own firmware source under the handoff
+(`docs/architect_role_hard_stop.md`).
+
+## Measurement hard rule (implementer)
+
+- Notes MUST name **which STAT/counters** the tester compares before/after.
+- Do not claim “this fixes decode/LED/…” without a measurable gate.
+- Debug flags MUST be visible in dumps (e.g. `cdt_byp`, `cdt_lvl`).
+- No pleasing unverified behavior claims; you do not flash — do not invent
+  hardware results.
+- **Same-discriminator bits (D66):** offline tools MUST re-demodulate AF/PCM
+  through the candidate discr. Do **not** feed BITS1/2/3 (or any foreign)
+  bit dumps into a “test” of a new discr/sync. Host scripts A/B by running
+  each discr on the same WAV. See
+  [`docs/same_discriminator_bits_hard_rule.md`](../../docs/same_discriminator_bits_hard_rule.md).
 
 ## You Own
 
@@ -25,9 +40,12 @@ Ask yourself:
 
 1. Is there an **implementation-ready architect handoff** for this work?
 2. Are the expected files listed and authorized?
-3. Am I being asked to **change acceptance criteria or module contracts**? If
+3. For DSP/RT changes: does the handoff include the **Pico compute + RAM
+   budget box** (`docs/architect_pico_budget_hard_rule.md`)? If missing,
+   return to architect — do not invent the budget yourself as architecture.
+4. Am I being asked to **change acceptance criteria or module contracts**? If
    yes, stop and return the work to the architect.
-4. Am I being asked to **build, flash, or produce the final validation report**?
+5. Am I being asked to **build, flash, or produce the final validation report**?
    If yes, stop and redirect to the tester. Leave build/flash commands as
    notes for the tester in `handoff.md` only — do not run them.
 

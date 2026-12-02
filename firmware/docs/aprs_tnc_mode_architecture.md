@@ -61,6 +61,12 @@ modem + HDLC bit-(un)stuffing + CRC-16/X.25 check + **KISS over USB CDC**.
 No UAC2 in this mode. No GPS, digipeater, IGate, or connected-mode AX.25 in
 v1.
 
+**Amendment (D83):** Mode‑4 **RX** demodulator is the AE6EO **OpenTNC**
+demod‑4 path (ADC **38400** → boxcar÷4 → **9600**, three biquad EQ + three
+HDLC), ported **without Zephyr**. TX remains RIGNEXO. Normative:
+[`opentnc_kiss_rx_port_architecture.md`](opentnc_kiss_rx_port_architecture.md).
+Prior Direwolf Profile‑A Mode‑4 RX is **not** the product RX engine.
+
 ## Mode Identity
 
 | Field | Value |
@@ -1651,3 +1657,507 @@ keeping D32 features that never opened live.
 - `src/afsk_aplus/**`
 - `src/board_config.h` (D32 symbols only)
 - `agent-workspaces/implementer/notes.md`
+
+---
+
+## RX field reset — proven decoder path (`RGNX_FW_APRS_TNC_RX_PROVEN` — D41)
+
+### Problem statement (human, 2026-11-22)
+
+Real **field** decode is a **complete failure**. Even in a relatively controlled
+setup (quiet frequency, low noise, radio and receiver not far apart) the
+on-device modem does **not** reliably decode packets. Lab WAV / loud-inject
+PASS on A+ must **not** be treated as field readiness.
+
+This is **not** another A+/AGC/threshold patch order.
+
+### What we keep (do not throw away)
+
+| Keep | Why |
+| --- | --- |
+| Mode 4 shell, KISS CDC, PTT from modem TX | Tester CLOSED PASS |
+| AFSK **TX** path | Prior PASS; independent of RX demod |
+| Mode 1 UAC2 + host Direwolf workflow | Proven decode path already in product |
+| Pins / `board_config` / MODE_LED overlay | Orthogonal to demod |
+| STAT / CLR / fixtures (`afsk_rx_bench_2min`) | Regression probes for the next RX |
+| `afsk_aplus/**` sources in tree | Freeze as **legacy experimental**; may `#if` off |
+
+### What we stop
+
+- Further clean-room A+ / D32-style “weak AF” retunes as the primary plan.  
+- Celebrating front-end STAT (`agc`, `cdt`, `dem`, LED) without `ok≥1` + KISS.  
+- Inventing yet another home-grown demod “inspired by” papers without a
+  **field-proven** binary/reference on the **same AF inject**.
+
+### License policy (human, 2026-11-22) — D41.1
+
+| Rule | Decision |
+| --- | --- |
+| Prefer | **Most permissive** license that still uses **existing proven** code |
+| GPL | **Allowed** if a more permissive stack fails the same harness |
+| Forbidden | Another clean-room “inspired by” demod as the primary plan |
+
+### Industry reality (proven code)
+
+| Stack | Proven? | License | Role under D41.1 |
+| --- | --- | --- | --- |
+| **amedes/pico_tnc** | Pico softmodem in the wild | **BSD-3** | **PRIMARY try** (most permissive among onboard proven) |
+| Host **Direwolf** (mode 1) | Gold standard | GPL-2+ | G0 AF-path proof + fallback host RX |
+| **MicroAPRS** / MicroModem | Field hours; TNC Test CD | GPL-3 | Fallback onboard if pico_tnc fails |
+| **OpenTNC** | Strong WA8LMF | GPL-3 | Alternate GPL fallback |
+| Modem IC | Silicon Bell-202 | Hardware | P1c if soft fails / product wants IC |
+
+### Selected path (locked)
+
+```text
+PRIMARY:  P1a — existing amedes/pico_tnc RX (BSD-3), black-box, known-good code
+PARALLEL: G0 (Mode1+Direwolf) + G1 (stock pico_tnc UF2) for harness truth
+FALLBACK: P1b GPL (Direwolf AFSK or MicroAPRS) only if P1a/G1 fail on good AF
+ALT:      P1c hardware IC; P1d Mode4 TX + host RX interim
+```
+
+Implementer **may start P1a now** (*act as implementer*). Tester runs G0/G1
+in parallel; results steer whether to keep P1a or escalate to P1b/c.
+
+#### Gate G0 — AF path (tester; parallel)
+
+1. Mode 1 + same radio AF + host Direwolf → ≥1 frame.  
+2. FAIL ⇒ fix cable/radio/level before blaming any softmodem.
+
+#### Gate G1 — stock pico_tnc (tester; parallel)
+
+1. Flash **upstream** [amedes/pico_tnc](https://github.com/amedes/pico_tnc) UF2.  
+2. Same AF as G0. Record decode PASS/FAIL.  
+3. PASS ⇒ P1a acceptance target. FAIL + G0 PASS ⇒ escalate **P1b** (GPL OK).
+
+### P1a rules (implementer — `RGNX_FW_APRS_TNC_RX_PICOTNC`)
+
+**Goal:** On-device RX = **existing pico_tnc demod**, not A+.
+
+1. **Source of truth:** upstream amedes/pico_tnc Bell-202 RX (filter /
+   correlator / PLL / HDLC as upstream uses). Prefer refresh from a pinned
+   upstream commit over patching the old D28 glue.  
+2. **Black box:** do **not** retune coefficients, AGC ladders, or “A+ ideas”
+   in this handoff.  
+3. **Glue only:** ADC @ upstream sample rate (pico_tnc default path —
+   historically **13200 Hz** / `ADC_BIT 8` unless upstream README says
+   otherwise — match upstream, do not invent), half-duplex mute while TX,
+   frame → existing KISS emit (strip FCS per product policy), STAT counters.  
+4. **Freeze A+:** `afsk_aplus` not in the live RX path (`#if 0` / CMake off).  
+5. **Keep:** RIGNEXO TX, KISS CDC, modes, LED, pins.  
+6. **License:** keep/refresh `LICENSE.pico_tnc` (BSD-3) + commit hash in
+   `notes.md`.  
+7. **Do not** vendor Direwolf/MicroAPRS in this handoff.
+
+**Acceptance (implementer source):** A+ not called from live RX; pico_tnc RX
+wired; attribution present; notes cite upstream commit.  
+**Acceptance (tester):** controlled AF → `ok≥1` + KISS; compare to G1 if G1
+PASS.
+
+### P1b rules (fallback — GPL allowed by human)
+
+Only if G1 FAIL (or P1a fails same harness) and G0 PASS:
+
+1. Prefer MicroAPRS/Direwolf AFSK **demod files only**, isolated tree +
+   `LICENSE.*`.  
+2. Offline golden on fixture before field claim.  
+3. Still no clean-room rewrite.
+
+### P1c / P1d
+
+Unchanged: hardware IC needs human hardware OK; P1d = honest TX-only Mode 4
++ host RX until soft/IC lands.
+
+### Acceptance (D41.1)
+
+- [x] Human: prefer permissive; GPL OK  
+- [x] Primary = **P1a pico_tnc**  
+- [ ] Implementer P1a source  
+- [ ] Tester G0/G1 + P1a field/bench  
+
+### Non-goals
+
+- More A+ clean-room as primary.  
+- GPL drop **before** trying BSD pico_tnc.  
+- LED/STAT as RX success.
+
+---
+
+## D42 — CDT gate A/B (live air; post P1a)
+
+**Fact:** pico_tnc RX early-returns when `cdt==0`, so demod/HDLC never run.
+Tester air after P1a: `dcd≈0`, `kiss_ok=0`. Human: AF path OK (FT8); no WAV;
+no hardware blame.
+
+**Step 1 — `RGNX_FW_APRS_TNC_RX_CDT_BYPASS` (only authorized code now):**
+
+- STAT shows `cdt_lvl` (and `cdt`/`dcd`).  
+- Debug bypass forces CDT **open for the gate only**; still report real
+  `cdt_lvl`. Default OFF.  
+- Do **not** change thresholds or demod math in Step 1.
+
+**Then (one branch):**
+
+| Air A/B | Next |
+| --- | --- |
+| Bypass → `kiss_ok`↑ | `RGNX_FW_APRS_TNC_RX_CDT_CAL` |
+| Bypass → bits↑, `ok=0` | `RGNX_FW_APRS_TNC_RX_PICOTNC_DECODE` |
+| Bypass → flat | `RGNX_FW_APRS_TNC_RX_PICOTNC_FEED` |
+
+CLOSE P1a only on **normal** (no bypass) air `kiss_ok`≥1.
+
+**Status note (D44):** Product primary RX path moves to **Direwolf Profile A+
+staged port** below. pico_tnc + CDT A/B remain **legacy diagnostics** until DW
+stages prove air `kiss_ok`; do not block D44 on finishing pico_tnc CLOSE.
+
+---
+
+## D44 — Direwolf-faithful RX (staged; GPL OK; metrics-first)
+
+### Problem restatement (human, 2026-11-22)
+
+Rethink on-device decoder toward **Direwolf-class robustness** on RP2350/RP2040
+hardware. Evolve **by stages**, each with **debug tools and numeric metrics**
+(D43). Study Direwolf’s AFSK decoder and implement the closest practical port —
+not another vague clean-room.
+
+### License (locked)
+
+| Item | Decision |
+| --- | --- |
+| Direwolf GPL-2+ | **Allowed** (human D41.1 / D44) |
+| Prefer | Faithful port/vendor of **demod only**, isolated tree + `LICENSE.direwolf` |
+| Forbidden | Silent copy without attribution; dumping entire Direwolf app into firmware |
+
+Upstream pin: record **git commit** of [wb2osz/direwolf](https://github.com/wb2osz/direwolf)
+in `notes.md` when vendoring.
+
+### What Direwolf actually does (Profile **A** / **A+**, study notes)
+
+Source of truth: `src/demod_afsk.c` (+ filter/state helpers, `hdlc_rec_bit`).
+Also: WB2OSZ *Building a Better APRS Packet Demodulator — Part 1*.
+
+**Profile A pipeline (per sample @ typically 24000 Hz):**
+
+```text
+ADC float sample
+  → optional bandpass prefilter (A: on; ~0.155×baud margins; ~8 symbol taps)
+  → mix with free-running mark LO (1200 Hz) → I/Q → LPF/RRC → m_amp=hypot
+  → mix with free-running space LO (2200 Hz) → I/Q → LPF/RRC → s_amp=hypot
+  → decision:
+       single slicer: AGC-normalize then m_norm - s_norm
+       A+ (num_slicers=9): demod_out[i] = m_amp - space_gain[i] * s_amp
+            space_gain ∈ [0.5 … 4.0] geometric (MIN_G/MAX_G)
+  → per-slicer DPLL (locked inertia ~0.74, searching ~0.50)
+  → hdlc_rec_bit(slice, bit); duplicate frames collapsed
+```
+
+**Critical differences vs our failed clean-room `afsk_aplus`:**
+
+| Direwolf A+ | Our D31/D33 clean-room (failed field) |
+| --- | --- |
+| Bandpass **prefilter** before mix | Often missing |
+| Decision on **raw** `m_amp − G·s_amp` | Peak/valley **normalize then** soft (wrong vs A+) |
+| **9** slicers (MAX_SLICERS) | Often 5 |
+| Dual PLL inertia locked/searching | Single crude nudge |
+| GPL reference implementation | “Ideas only” drift |
+
+Do **not** revive clean-room A+ as primary. Port/adapt Direwolf behavior.
+
+### Hardware constraints (RIGNEXO)
+
+| Param | Target |
+| --- | --- |
+| MCU | RP2350 primary (FPU); RP2040 must still build (may use fewer slicers later) |
+| RX sample rate | **24000 Hz** (20 samples/bit @ 1200 baud) — Direwolf VHF default family |
+| ADC | GPIO28 12-bit → float −1…+1 (or documented scale); no CDT early-return that blocks demod |
+| Keep | Mode 4 KISS CDC, TX path, PTT, MODE_LED, STAT transport |
+| Freeze | `pico_tnc_rx` and old `afsk_aplus` off live path when DW stage goes live |
+
+### Stage plan (one handoff ID each; CLOSE only on metrics)
+
+Every stage MUST obey D43: named counters, STAT lines, A/B when relevant.
+**No stage CLOSEs on “sounds good.”**
+
+| Stage | ID | Deliverable | Gate metric (numeric) |
+| --- | --- | --- | --- |
+| **S0** | `RGNX_FW_APRS_TNC_RX_DW_S0` | Vendor scaffold: `src/direwolf_afsk/` (or equiv.) from pinned Direwolf commit; `LICENSE.direwolf`; host/offline harness stub that can feed PCM float samples into `demod_afsk_process_sample` path; **no** claim of air decode | Build of offline target OR compile of vendored unit + notes cite commit; dump prints `dw_s0_ok=1` self-check |
+| **S1** | `RGNX_FW_APRS_TNC_RX_DW_S1` | Profile **A** single-slicer path complete offline: prefilter + IQ + RRC/LPF + 1 PLL + HDLC → FCS | Offline: fixture or recorded PCM → **`ok≥1`** (FCS-OK count). Log path + numbers in tester/implementer notes |
+| **S2** | `RGNX_FW_APRS_TNC_RX_DW_S2` | Wire Mode 4 ADC @ 24 kHz → S1 demod → KISS; STAT `rx=dw_a` + `m_amp`/`s_amp`/`pll`/`ok`/`kiss_ok` | Air or inject: ADC span moving + **`kiss_ok` or `ok` counter** recorded (may still be 0 — then FAIL with numbers, not vibes) |
+| **S3** | `RGNX_FW_APRS_TNC_RX_DW_S3` | Enable **A+**: 9 slicers, `space_gain` ladder 0.5…4.0, dup suppress; STAT per-slicer `ok[i]` | Same harness vs S2: report `ok`/`kiss_ok` **before/after**; S3 must not regress S2 when S2 had decode |
+| **S4** | `RGNX_FW_APRS_TNC_RX_DW_S4` | PLL inertia + DCD/quality hooks aligned with Direwolf (locked 0.74 / searching 0.50); no CDT hard-block of bits | Air A/B vs S3: `kiss_ok` table |
+| **S5** | `RGNX_FW_APRS_TNC_RX_DW_S5` | Field CLOSE | Controlled air (FT8-valid AF path): **`kiss_ok≥1`** normal build; prefer several; log excerpt mandatory |
+
+Optional later: RP2040 Q15 / fewer slicers if CPU bound — only after S5 on RP2350.
+
+### Debug / observability (mandatory from S2)
+
+STAT / KISS `0x0C` MUST expose at least:
+
+```text
+rx=dw_a|dw_aplus
+fs=24000
+m_amp=… s_amp=…   (or peak envelopes)
+n_slicers=1|9
+ok=… bad_fcs=… bits=…
+kiss_ok=…
+ok0=… ok1=… …     (S3+)
+cdt_block=0         (must stay 0 — no pico_tnc-style early return)
+```
+
+Implementer may add `RGNXDBG Ldw …` lines; keep dumps complete under load (D26 lessons).
+
+### Module boundaries
+
+```text
+src/direwolf_afsk/vendor/**   Vendored Direwolf Profile A/A+ demod (GPL) — THE decoder
+src/direwolf_afsk/dw_afsk.*   Thin GLUE only: float↔int scale, init params,
+                              bridge bits → our HDLC/KISS. NOT a second demod.
+src/afsk_bell202.c            Glue: ADC timer 24 kHz → dw_afsk; TX unchanged
+src/hdlc_ax25/** or bridge    Bit→frame; FCS strip before KISS
+kiss_cdc                      Unchanged emit policy
+pico_tnc_rx/**                Legacy; not live when DW selected
+afsk_aplus/**                 Legacy clean-room; not live
+```
+
+**Language:** Prefer **glue** / **adapter**, not “wrapper”, in handoffs. A
+“wrapper” that reimplements or bypasses `demod_afsk_process_sample` is a
+**defect**. The measurable decoder must be the vendored Direwolf path.
+
+Compile-time or board flag: `BOARD_AFSK_RX_ENGINE` = `DW` | `PICO_TNC` (default
+**DW** after S2 lands).
+
+### Non-goals (D44)
+
+- Fixing pico_tnc CDT as the product decoder strategy.  
+- WAV-only acceptance for S5 (air required); WAV/PCM **allowed** for S0–S1
+  offline gates.  
+- LED timing work.  
+- Another clean-room “inspired by Direwolf” without vendoring/porting the
+  Profile A sample path.
+
+### Architect → implementer now
+
+**Start S0 only** (`RGNX_FW_APRS_TNC_RX_DW_S0`). Later stages get new handoffs
+after S0 metrics PASS.
+
+---
+
+## D45 — Embedded Direwolf compromise (CPU / RAM / quality)
+
+### Trigger (tester, measured — D43)
+
+`return_architect_D44_S2_fifo_drop_2026-11-22.md`:
+
+| Fact | Number |
+| --- | --- |
+| Live Mode 4 `rx=dw_a` `fs=24000` `n_slicers=1` | STAT |
+| Air 120 s | `ok=0` `kiss_ok=0` |
+| `fifo_drop` | 2.8k → **1.61M** (~**13k drops/s**) |
+| Same air Mode‑1 → host `atest -P A+` | **6/6** decode |
+
+`fifo_drop` = ADC samples discarded because the consumer did not keep up
+(`afsk_rx_fifo_push` full; drain capped at **256**/`afsk_task` tick). This is
+**CPU/scheduling starvation**, not “bad radio AF.”
+
+### Platform budget (our boards)
+
+| | RP2350 (primary) | RP2040 (must still build) |
+| --- | --- | --- |
+| Cores | Dual **M33** + FPU @ ≤150 MHz | Dual **M0+** @ ≤133 MHz |
+| SRAM | **520 KB** | **264 KB** |
+| Also running | USB TinyUSB, MODE_LED PIO, TX when used | same |
+
+Direwolf Profile A on a PC assumes generous CPU. Upstream
+`fsk_demod_state.h` uses `MAX_FILTER_SIZE` **480** and multiple float delay
+lines — fine on a laptop, hostile on a Pico if left naïve on **core0** next to
+USB while draining only 256 samples/tick.
+
+### Quality-first compromise (locked order)
+
+**Goal:** maximize **demodulation quality** subject to **realtime**
+(`fifo_drop≈0`) on RP2350; RP2040 must compile and ideally run a reduced but
+documented profile.
+
+Do **not** abandon Direwolf math. Do **not** jump to S3 (A+ ×9) until S2 is
+realtime — nine slicers multiply PLL/HDLC cost.
+
+| Priority | Lever | Quality impact | When |
+| --- | --- | --- | --- |
+| **P0** | **Realtime path** — drain keeps up with 24 kHz ADC | None if samples all reach demod | **Now** (`DW_S2R`) |
+| **P1** | Keep **24 kHz** + Profile **A** algorithm (prefilter + IQ + RRC) | Best fidelity to host `atest` | Keep unless P0 impossible |
+| **P2** | **RAM tap cap** — shrink `MAX_FILTER_SIZE` / buffers to what 1200 baud @ 24 kHz actually needs (~≤200 taps class; measure `pre_filter_taps` / `rrc` at init) | Low if taps still match Profile A length at 24 kHz | With P0 |
+| **P3** | Defer **A+ ×9** until headroom proven | Temporary; host proof used A+ | After P0 PASS |
+| **P4** | Only if still dropping: shorten prefilter symbols **slightly** or optimize convolve; A/B offline `ok` vs full taps | Controlled | Last resort before cutting Fs |
+| **P5** | Cut sample rate below 24 kHz | Hurts vs Direwolf default | **Forbidden** in S2R unless architect reopens |
+
+**Preferred P0 tactics (implementer picks; measure):**
+
+1. **Core1** owns continuous `dw_afsk_process_sample` drain (core0: USB +
+   ADC push + LED). Dual-core is why we bought RP2350 headroom.  
+2. Remove or raise the **256**/tick drain cap; drain until empty or until a
+   measured CPU budget (STAT `drain_n`, `fifo_depth`).  
+3. Enlarge RX FIFO if needed (RAM vs drop) — secondary to making demod faster
+   / off-core0.  
+4. Fix STAT `m_amp`/`s_amp` stuck at 0 when AF present (telemetry bug vs real
+   idle — separate check once drops are gone).
+
+### Budget arithmetic (D45.1 — not vibes)
+
+**What was measured before S2R (tester):** `fifo_drop` ~13k/s @ Fs=24 kHz
+⇒ roughly **~11k samples/s** reached the demod (24k − 13k).
+
+**What the S2 code did (fact):** `afsk_rx_fifo_drain` capped at **256**
+samples per `afsk_task` call on **core0** next to USB.
+
+**Throughput identity (must hold in realtime):**
+
+```text
+processed_per_s ≤ drain_cap_per_task × task_calls_per_s
+need: processed_per_s ≥ Fs = 24000
+```
+
+If the main loop invokes `afsk_task` ~40–50/s (typical with `tud_task`),
+then `256 × 45 ≈ 11520/s` — **matches** the observed ~11k/s processed /
+~13k/s dropped. So the first failure mode is **scheduling math**, not
+mysterious RF.
+
+**Therefore S2R P0 is not a guess:** remove/raise the 256 cap and/or move
+drain off the USB-bound loop so `processed_per_s ≥ 24000`. Tester gate
+remains `fifo_drop≈0` (D43).
+
+**FIR cost (order-of-magnitude, after measured taps):** implementer later
+reported `pre_filter_taps=209`, `lp_filter_taps=57` @ 24 kHz. Per sample
+Profile A does ~1×209 + 4×57 ≈ **437 float MACs** of convolve, plus
+Direwolf `push_sample` **memmove** of those buffers (often dominates). At
+24 kHz ≈ **10.5M MAC/s** convolve alone — plausible on one M33@150 MHz if
+scheduling is fixed; **not** proven cycle-accurate until a device
+`µs/sample` STAT exists. Core1 remains a **hypothesis for headroom**,
+justified after the cap identity, not instead of measuring `fifo_drop`.
+
+**Architect debt (honest):** S2R handoff should have printed this identity
+up front. Diagnosis (drops = lost samples) was evidence-based; omitting the
+256×Hz table was a D43 documentation miss — corrected here.
+
+### D46 — Post-S2R: consumer CPU-bound (precalculated next step)
+
+**Tester S2R FAIL (measured):** `return_architect_D45_S2R_fifo_drop_2026-11-22.md`
+
+| Metric | Value |
+| --- | --- |
+| `core1` | **1** (wired) |
+| `drain_n` rate | ≈ **8 634 /s** |
+| ADC `Fs` | **24 000 /s** |
+| `fifo_drop` rate | ≈ **14 379 /s** |
+| FIFO | stuck full (`hwm=2047`) |
+| taps | pre=**209** lp=**57** |
+
+**Identity (exact):**
+
+```text
+R_proc ≈ 8634 /s
+R_need = 24000 /s
+speedup_needed = 24000/8634 ≈ 2.78×
+cycles_budget @ 150 MHz = 150e6/24000 ≈ 6250 cycles/sample
+cycles_implied_now = 150e6/8634 ≈ 17370 cycles/sample
+```
+
+Scheduling/core1 did **not** fix it: the demod **burns ~17k cycles/sample**
+and cannot accept 24 kHz. Next work is **algorithmic cost inside
+`demod_afsk_process_sample`**, not another FIFO size tweak.
+
+#### Where the cycles go (Profile A, one sample)
+
+Vendored `push_sample` = **`memmove` of (taps−1) floats** (O(n)) per buffer:
+
+| Buffer | floats moved / sample |
+| --- | ---: |
+| pre `raw_cb` | 208 |
+| mark I/Q + space I/Q | 4 × 56 = **224** |
+| **Total memmove floats** | **432** |
+
+Convolve MACs / sample: `209 + 4×57` = **437**.
+
+**Fit check (order-of-magnitude, consistent with 17k cycles):**
+
+| Work | Model | Cycles (illustrative) |
+| --- | --- | ---: |
+| memmove 432 floats | ~30 cyc/float | ~13 000 |
+| convolve 437 MAC | ~10 cyc/MAC | ~4 400 |
+| **Sum** | | **~17 400** ≈ measured implication |
+
+So **`memmove` push dominates**. Replacing it with an **O(1) ring index**
+predicts removing ~13k cycles → residual ~4.4k **< 6.25k budget** →
+**predicted** realtime @ 24 kHz **without** cutting Fs (margin ~30%).
+
+This is the **mandatory first implementer change** (`RGNX_FW_APRS_TNC_RX_DW_RT1`).
+Do **not** cut Fs or gut prefilter until a **timed** `µs/sample` after the
+ring proves residual over budget.
+
+#### Architect owns measurement → work line (D46.2 / D46.3)
+
+The **architect** runs offline benches and **chooses** the work line.
+**Goal = good decode**, not only `fifo_drop≈0`.
+
+Normative DSP ladder: [`docs/dsp_efficiency_decoder_quality.md`](dsp_efficiency_decoder_quality.md).
+
+**Evidence:** `agent-workspaces/architect/evidence_D46_rt_bench_2026-11-22.md`
+
+| Finding | Implication |
+| --- | --- |
+| Need ≥2.78× | Must gain CPU |
+| Naive “ring wrapper” 0.93× on host | Not sufficient alone as *the* plan |
+| ~83% convolve | Fix FIR **mechanics** / CMSIS, keep response |
+| `no prefilter` ~5.45× | Timing OK but **last resort** (quality) |
+
+**Active handoff `RGNX_FW_APRS_TNC_RX_DW_RT2` (D46.3):** Rung 1 —
+non-shifting FIR state (+ optional CMSIS `arm_fir_f32` same coeffs);
+**keep prefilter ON**, Fs=24000, IQ+RRC, `fcos256`. Next rung if needed:
+Direwolf-style **decimate×2**, not gutting BP first.
+
+#### Forbidden
+
+- Celebrating realtime with `ok=0`.  
+- Implementer inventing Fs/A+9/prefilter-off without handoff.  
+- Flash-first discovery.
+
+---
+
+## D47 — Decode after realtime (A+ + decimate)
+
+**RT2 result:** `fifo_drop=0`, drain≈Fs, pre=209; **`ok=kiss=0`**, bad_fcs↑.
+Offline still `ok=113`. Host A+ already worked on same digi (Mode1 atest).
+
+**Work line `RGNX_FW_APRS_TNC_RX_DW_DEC1`:**
+
+1. Enable **A+** (9 slicers, gains 0.5…4.0).  
+2. **Decimate ×2** into demod (~12 kHz FIR rate) so A+ does not re-break
+   realtime (host cost A+≈1.2×; air headroom was ~23k/24k).  
+3. Fix STAT mark/space level scaling.  
+4. Offline: A+ `ok` ≥ A baseline; air: `fifo_drop≈0` **and** `kiss_ok≥1`.
+
+Do not treat gate1 alone as CLOSE.
+
+### Stage S2R — `RGNX_FW_APRS_TNC_RX_DW_S2R`
+
+Supersedes S2 air CLOSE criteria. S3+ stay queued.
+
+**Acceptance (tester air, D43) — all required:**
+
+1. Steady ~60–120 s, AF present: **`fifo_drop` rate ≈ 0** (total increase
+   ≪ 100 over session, or document bound; target **0**/s sustained).  
+2. STAT still `rx=dw_a` `fs=24000` `cdt_block=0`.  
+3. Then seek **`ok≥1` / `kiss_ok≥1`** on the known ~30 s digi (same path that
+   Mode‑1 `atest` decoded). If (1) PASS and (3) FAIL → new DECODE handoff,
+   not more FIFO theory.  
+4. Log excerpts mandatory.
+
+**Non-goals for S2R:** LED; enabling 9 slicers; blaming radio; WAV as sole
+CLOSE (PCM OK for offline regression only).
+
+### RAM note for implementer
+
+Before shipping large `float[480]` banks unused: after `demod_afsk_init` at
+24 kHz/1200, **print** `pre_filter_taps`, `lp_filter_taps` / RRC taps to notes.
+Set embedded `MAX_FILTER_SIZE` (or RIGNEXO cap) to a margin above those
+measured taps so RP2040 link fits; do not blindly keep PC-sized 480 if unused.

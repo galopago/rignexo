@@ -1,3 +1,7 @@
+RIGNEXO note: RX modem files under src/pico_tnc_rx/ are ported from
+https://github.com/amedes/pico_tnc commit 0711f6b6673a0cf8b323b610253152d7a8fd4998
+(D41.1 P1a black-box). Original license text follows.
+
 Copyright (c) 2021, Kazuhisa Yokota, JN1DFF
 All rights reserved.
 

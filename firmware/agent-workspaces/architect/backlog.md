@@ -2,6 +2,9 @@
 
 ## Open
 
+- **APRS RX plan (primary):** human-gated steps in
+  `backlog_aprs_rx_plan.md` (D53). Do not auto-release; wait for human.
+  Next candidate: `RXPLAN_BITCAP2`.
 - Bench-tune VOX threshold / hang time after `AUDIO_VOX` implementation evidence
   (tester feedback).
 - Optional later: Icom CI-V or Yaesu profile as additional modes (not v1).

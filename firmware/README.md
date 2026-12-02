@@ -37,6 +37,8 @@ The serial/control portion should provide a way for host software to control the
   pulses): boot-time modes `COMPOSITE`, `AUDIO_VOX`, `COMPOSITE_CAT` — see
   [docs/device_modes_architecture.md](docs/device_modes_architecture.md) and
   [docs/cat_ptt_mode_architecture.md](docs/cat_ptt_mode_architecture.md).
+  APRS RX field AF / burst measurement reference (rebuild F1):
+  [docs/aprs_rx_field_signal_reference.md](docs/aprs_rx_field_signal_reference.md).
 
 The firmware implements composite CDC + UAC2 (see [BUILD.md](BUILD.md)).
 
