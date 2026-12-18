@@ -28,7 +28,7 @@ silkscreen).
   - `See internal jumpers to route PTT signal`
   - Full jack/PTT table, including shared-sleeve PTT: `docs/reference/connectors.md`
 - Back: `USB-C`, `MODE` LED, `PTT` LED, `MIC VOL`, `SPK VOL`
-- Four boot modes; internal mode button: hold + plug USB (overlay)
+- Four operating modes; internal mode button: hold + plug USB (overlay)
 
 **Firmware personalities** (`firmware/docs/device_modes_architecture.md`,
 `firmware/src/usb_descriptors.c`):

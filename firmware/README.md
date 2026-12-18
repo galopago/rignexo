@@ -26,7 +26,7 @@ though mode 2 is `cafe:4050`, mode 3 is `cafe:4091`, and mode 4 CDC is
 
 ## As-built device
 
-Four boot modes (`docs/device_modes_architecture.md`):
+Four operating modes (`docs/device_modes_architecture.md`):
 
 | Mode | Host | PTT |
 | --- | --- | --- |

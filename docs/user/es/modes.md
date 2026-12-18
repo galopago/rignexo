@@ -1,6 +1,6 @@
 # Modos
 
-Cómo leer y cambiar los cuatro modos de arranque de RIGNEXO.
+Cómo leer y cambiar los cuatro modos operativos de RIGNEXO.
 
 Relacionado: [Primeros pasos](getting_started.md),
 [Conexiones y seguridad](connections_and_safety.md).

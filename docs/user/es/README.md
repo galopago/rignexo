@@ -9,7 +9,7 @@ El software del host ve el nombre USB `RIGNEXO`.
 
 English documentation: [README.md](../../../README.md)
 
-El equipo tiene cuatro modos de arranque. El LED `MODE` muestra el modo
+El equipo tiene cuatro modos operativos. El LED `MODE` muestra el modo
 activo con destellos oscuros cortos sobre una luz fija:
 
 | Destellos oscuros | Etiqueta del overlay | Qué ve el computador |

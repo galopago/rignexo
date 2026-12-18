@@ -9,7 +9,7 @@ the USB name `RIGNEXO`.
 
 Documentación en español: [docs/user/es/README.md](docs/user/es/README.md)
 
-The device has four boot modes. The `MODE` LED shows the active mode as
+The device has four operating modes. The `MODE` LED shows the active mode as
 short dark flashes on a steady light:
 
 | Dark flashes | Overlay label | What the computer sees |

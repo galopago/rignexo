@@ -1,6 +1,6 @@
 # Modes
 
-How to read and change the four RIGNEXO boot modes.
+How to read and change the four RIGNEXO operating modes.
 
 Related: [Getting started](getting_started.md),
 [Connections and safety](connections_and_safety.md).

@@ -55,7 +55,7 @@ Board profile: **RP2350-Zero (primary)** / **RP2040-Zero (same map, backward com
 | `RADIO_AUDIO_OUT` | **2** | PWM | — | Active | `BOARD_RADIO_AUDIO_OUT_GPIO` |
 | `RADIO_PTT_OUT` | **14** | GPIO output (PTT relay) | Active high | Active | `BOARD_RADIO_PTT_OUT_GPIO` |
 | `TX_STATUS_INDICATOR` | **27** | GPIO output (PTT LED) | Active high | Active | `BOARD_TX_INDICATOR_GPIO` |
-| `MODE_SWITCH` | **15** | GPIO input (boot mode select) | Active high | Active | `BOARD_MODE_SWITCH_GPIO` |
+| `MODE_SWITCH` | **15** | GPIO input (operating mode select) | Active high | Active | `BOARD_MODE_SWITCH_GPIO` |
 | `MODE_LED` | **0** | PIO-driven output (mode indicator) | Active high | Active | `BOARD_MODE_LED_GPIO` |
 
 Related constants (also in `board_config.h`):
@@ -222,7 +222,7 @@ The final desired host-facing behavior is a practical combination of:
 - One audio function for receive/transmit audio.
 - One serial/control function for RTS/PTT control.
 
-As-built firmware implements four boot modes. Modes 1 and 3 are CDC + UAC2
+As-built firmware implements four operating modes. Modes 1 and 3 are CDC + UAC2
 with speaker PWM (GPIO **2**) and microphone ADC capture (GPIO **28**).
 Mode 2 is UAC2 only. Mode 4 is CDC KISS only and is **experimental** in
 product documentation.

@@ -43,7 +43,7 @@ Uses `picotool` when available, otherwise copies the UF2 to a mounted `RP2350` /
 
 ## Firmware Behavior
 
-Four boot modes (`src/mode_store.h`, `docs/device_modes_architecture.md`).
+Four operating modes (`src/mode_store.h`, `docs/device_modes_architecture.md`).
 Host strings are **RIGNEXO** (`usb_descriptors.c`). Stack: TinyUSB plus
 project GPIO/audio/TNC. Primary board **RP2350-Zero**; **RP2040-Zero** uses
 the same pin map.
