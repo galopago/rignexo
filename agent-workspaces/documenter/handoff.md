@@ -3,9 +3,8 @@
 **Role:** documenter  
 **Phase:** 3–4 — shared firmware prose + reference/builder  
 **Status:** Remaining product documentation landed. Mode 4 marked
-**experimental**. Temporary owner of `firmware/README.md`,
-`firmware/BUILD.md`, and `firmware/TECHNICAL_DEFINITIONS.md` for this pass
-(human: complete documentation and leave Mode 4 experimental).
+**experimental**. Follow-up: root README is the English main page; Spanish
+menu lives on `docs/user/es/README.md`. Enclosure-label sentence removed.
 
 Read [`ROLE.md`](ROLE.md) and
 [`docs/documentation_truth_hard_rule.md`](../../docs/documentation_truth_hard_rule.md)

@@ -5,10 +5,12 @@ Product documentation for the **RIGNEXO** isolated ham-radio interface.
 Operator guides are English and Spanish. Reference and builder pages are
 English. Methodology stays English.
 
+Documentación en español: [user/es/README.md](user/es/README.md)
+
 **Mode 4** (`KISS TNC (APRS 1200)`) is **experimental**. Modes 1–3 are the
 supported operator personalities.
 
-## Operator — English
+## Operator
 
 - [Getting started](user/en/getting_started.md)
 - [Connections and safety](user/en/connections_and_safety.md)
@@ -16,15 +18,6 @@ supported operator personalities.
 - [Software setup](user/en/software_setup.md)
 - [Firmware update](user/en/firmware_update.md)
 - [Troubleshooting](user/en/troubleshooting.md)
-
-## Operador — Español
-
-- [Primeros pasos](user/es/getting_started.md)
-- [Conexiones y seguridad](user/es/connections_and_safety.md)
-- [Modos](user/es/modes.md)
-- [Configuración de software](user/es/software_setup.md)
-- [Actualización de firmware](user/es/firmware_update.md)
-- [Resolución de problemas](user/es/troubleshooting.md)
 
 ## Reference
 
@@ -44,18 +37,3 @@ Normative contracts stay under [`firmware/docs/`](../firmware/docs/).
 Build notes: [`firmware/BUILD.md`](../firmware/BUILD.md).
 
 Agent rules: repository [`AGENTS.md`](../AGENTS.md).
-
----
-
-# Documentación RIGNEXO
-
-Documentación de producto de la interfaz aislada **RIGNEXO**.
-
-Las guías de operador están en inglés y español. Las páginas de referencia
-y de constructor están en inglés.
-
-El **modo 4** (`KISS TNC (APRS 1200)`) es **experimental**. Los modos 1–3
-son las personalidades de operador soportadas.
-
-Empiece por [Primeros pasos](user/es/getting_started.md) y el
-[README](../README.md).

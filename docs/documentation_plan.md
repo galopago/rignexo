@@ -61,7 +61,8 @@ in-tree.
 
 | Path | Status |
 | --- | --- |
-| `README.md` | Product index (EN + ES); Mode 4 experimental |
+| `README.md` | English product index; Spanish readers get a link to `docs/user/es/README.md` |
+| `docs/user/es/README.md` | Spanish documentation home |
 | `LICENSE` | **Missing** — do not invent a product license |
 | `AGENTS.md` | Product agent guide (this methodology set) |
 | `docs/README.md` | Documentation index |
