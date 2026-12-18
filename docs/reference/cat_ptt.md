@@ -1,7 +1,7 @@
 # CAT PTT — Mode 3
 
 Mode 3 (`AUDIO + CAT TS-2000`, firmware `COMPOSITE_CAT`) presents USB audio
-plus CDC. PTT comes from a Kenwood TS-2000-style CAT dialect.
+plus CDC. PTT comes from a TS-2000-style CAT dialect.
 
 Sources: `firmware/docs/cat_ptt_mode_architecture.md`,
 `firmware/src/cdc_line_state.c`, `firmware/src/cdc_app.c`,
@@ -9,7 +9,7 @@ tester mode-3 enumerate log 2026-12-18.
 
 ## Host setup
 
-- Rig profile: Kenwood TS-2000 (or equivalent).
+- Rig profile: TS-2000 (or equivalent).
 - Serial: `usb-RIGNEXO_RIGNEXO_interface_*-if03` on Linux (measured).
 - PID `0x4091`. Product string `RIGNEXO interface`.
 - PTT method: CAT.

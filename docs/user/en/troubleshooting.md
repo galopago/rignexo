@@ -36,8 +36,9 @@ again. Mode changes apply only at boot.
    only when the program intends to transmit.
 4. Mode 2: stop all audio to the RIGNEXO playback device.
 5. Mode 3: confirm the program uses CAT PTT, not RTS.
-6. Check PTT jumpers and cable. The verified jumper table is **OPEN**; do
-   not try random jumper sets on a live radio.
+6. Check PTT jumpers and cable against
+   [Connectors](../../reference/connectors.md). Do not change jumpers on a
+   live radio.
 
 ## PTT LED stays off during a transmit test
 
@@ -47,12 +48,15 @@ again. Mode changes apply only at boot.
 4. Mode 3: rig profile TS-2000; PTT CAT; serial port is RIGNEXO.
 5. Mode 4: the host must send a KISS data frame; RTS will not key PTT.
 6. Confirm the radio cable PTT contact and internal jumpers.
+   Kenwood-type and Baofeng-type radios use straight cables; any other
+   radio needs a made-up cable
+   ([Connections and safety](connections_and_safety.md)).
 
 ## No receive audio in the host program (modes 1–3)
 
 1. Confirm mode is 1, 2, or 3. Mode 4 has no USB audio.
 2. Input device: RIGNEXO capture / `RIGNEXO Microphone`.
-3. Raise radio volume and `MIC VOL` modestly. Numeric targets are **OPEN**.
+3. Raise radio volume and `SPK VOL` modestly. Numeric targets are **OPEN**.
 4. Confirm the radio cable puts receive audio on the `SPK` path.
 
 ## Host transmits but the radio hears no digital audio
@@ -60,7 +64,7 @@ again. Mode changes apply only at boot.
 1. Output device: `RIGNEXO Speakers`.
 2. Restore computer default speakers so the program is not muted or routed
    elsewhere.
-3. Adjust `SPK VOL` and radio mic/ACC input. Numeric targets are **OPEN**.
+3. Adjust `MIC VOL` and radio mic/ACC input. Numeric targets are **OPEN**.
 4. Confirm the cable puts transmit audio on the `MIC` path.
 
 ## Mode does not change
@@ -76,7 +80,7 @@ again. Mode changes apply only at boot.
 2. Confirm the program is set to KISS. USB audio is absent in this mode.
 3. Confirm the host asserts DTR. Mode 4 CDC I/O waits on
    `tud_cdc_connected()`. Tester 2026-12-18: DTR=0 for 6 s → 0 bytes.
-4. Confirm radio receive audio reaches the interface (`MIC VOL`, cable).
+4. Confirm radio receive audio reaches the interface (`SPK VOL`, cable).
 5. Watch whether the `MODE` dark flashes lengthen after traffic. Longer
    off-flashes mean firmware saw a frame with a good checksum. That LED
    cue is a helper beside the host frame counter.

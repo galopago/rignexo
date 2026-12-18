@@ -30,10 +30,12 @@ Later items never override earlier as-built facts:
    - `firmware/src/usb_descriptors.c`
    - `firmware/src/mode_store.h` / `mode_store.c`
    - `firmware/src/main.c`
-2. **Hardware silkscreen** — `gr_text` in:
+2. **Hardware silkscreen and connector nets** — `gr_text` in:
    - `hardware/rignexo-front/rignexo-front.kicad_pcb`
    - `hardware/rignexo-back/rignexo-back.kicad_pcb`
    - `hardware/rignexo-mainboard/rignexo-mainboard.kicad_pcb`
+   Jack T/R/S functions and `JP1`–`JP4` PTT routing also come from the
+   mainboard pad nets and `hardware/rignexo-mainboard/rignexo-mainboard.kicad_sch`.
 3. **Overlay operator labels** —
    `hardware/rignexo-overlay-graphic/AGENTS.md`
 4. **Current firmware architecture** under `firmware/docs/` that is not
@@ -65,10 +67,15 @@ Obey
 The documenter **never invents**:
 
 - modes, LED patterns, or boot behavior
-- GPIO / connector pinouts beyond silkscreen and `board_config.h`
+- GPIO / connector pinouts beyond silkscreen, `board_config.h`, and
+  mainboard jack/jumper nets
 - USB VID/PID or product strings beyond `usb_descriptors.c`
 - baud rates, CAT dialects, or KISS parameters
-- radio-specific cables, jumper maps, audio millivolts, or VOX thresholds
+- radio-specific custom cable drawings, audio millivolts, or VOX
+  thresholds. The human rule that Kenwood-type and Baofeng-type radios
+  are the same case and use straight cables is a named product fact;
+  other radios still need a made-up cable and matching mic/speaker plugs.
+  Do not infer a jumper pair from a radio brand.
 - a product license, BOM, or certification
 
 If a fact is missing, write **OPEN** and return the question to the human or
@@ -77,8 +84,9 @@ or NinoTNC manuals.
 
 ## Honesty constraints (product-specific)
 
-- **Mode 3 / `COMPOSITE_CAT`:** document Kenwood TS-2000-style **PTT**
-  (`TX;` / `RX;`). Do **not** document full radio CAT control, frequency
+- **Mode 3 / `COMPOSITE_CAT`:** document TS-2000-style **PTT**
+  (`TX;` / `RX;`). Product docs name the model `TS-2000` and omit the
+  manufacturer brand. Do **not** document full radio CAT control, frequency
   sync, or a serial bridge to the transceiver.
 - **Mode 4 / `APRS_TNC`:** document a **KISS TNC** (Bell 202, 1200 baud). The
   host application builds APRS/AX.25. Product documentation marks Mode 4

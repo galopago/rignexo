@@ -10,11 +10,13 @@ Relacionado: [Primeros pasos](getting_started.md),
 El LED `MODE` del panel trasero permanece casi siempre encendido. Cuente
 los destellos **oscuros** cortos y luego la pausa más larga de luz fija.
 
+![LED MODE y PTT del panel trasero](../../images/product-back.jpg)
+
 | Destellos oscuros | Etiqueta del overlay | El computador ve | Disparo de transmisión |
 | --- | --- | --- | --- |
 | 1 | `USB AUDIO + RTS PTT` | Audio USB + serie | RTS del puerto serie |
 | 2 | `USB AUDIO + VOX PTT` | Solo audio USB | audio en el camino de transmisión |
-| 3 | `AUDIO + CAT TS-2000` | Audio USB + serie | `TX;` / `RX;` Kenwood TS-2000 por serie |
+| 3 | `AUDIO + CAT TS-2000` | Audio USB + serie | `TX;` / `RX;` TS-2000 por serie |
 | 4 | `KISS TNC (APRS 1200)` **experimental** | Solo KISS serie | temporización del módem TNC |
 
 El LED `PTT` sigue el disparo de transmisión.
@@ -30,6 +32,10 @@ estación concreta sigue **UNVERIFIED**. Vea
 El botón de modo es **interno**. Indicación del overlay:
 
 `INTERNAL MODE BUTTON: HOLD + PLUG USB`
+
+![Botón interno de modo SW1 en la placa principal](../../images/product-mode-button.jpg)
+
+`SW1` está en la cara de componentes, junto al jack `2.5 mm`.
 
 El botón no cambia el modo mientras RIGNEXO ya está en marcha.
 
@@ -65,7 +71,7 @@ radio pasa a transmisión cuando hay audio de envío. El umbral y el tiempo
 de VOX son ajustes de banco y siguen **OPEN** como números publicados.
 
 **Modo 3 — `AUDIO + CAT TS-2000`**  
-Úselo cuando el programa del host dispara PTT eligiendo una radio Kenwood
+Úselo cuando el programa del host dispara PTT eligiendo una radio
 TS-2000 y enviando `TX;` / `RX;`. RIGNEXO usa ese dialecto CAT para
 **PTT**. Sintonice la radio real con sus propios mandos. Este modo no es
 un cable CAT hacia el transceptor.

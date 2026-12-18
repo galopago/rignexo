@@ -87,6 +87,7 @@ Use this order. Later items never override earlier as-built facts:
    `firmware/src/usb_descriptors.c`, `firmware/src/mode_store.*`,
    `firmware/src/main.c`.
 2. Hardware silkscreen: `gr_text` on front/back/mainboard `.kicad_pcb`.
+   Jack T/R/S and `JP1`–`JP4` PTT routing also use mainboard pad nets.
 3. Overlay operator labels:
    `hardware/rignexo-overlay-graphic/AGENTS.md`.
 4. Current firmware architecture docs under `firmware/docs/`.

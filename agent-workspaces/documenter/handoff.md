@@ -5,6 +5,19 @@
 **Status:** Remaining product documentation landed. Mode 4 marked
 **experimental**. Follow-up: root README is the English main page; Spanish
 menu lives on `docs/user/es/README.md`. Enclosure-label sentence removed.
+Product docs name Mode 3 as `TS-2000` and omit the manufacturer brand.
+Created `docs/images/` for real-unit photographs. HEIC originals kept;
+JPEG browser copies and named `product-*.jpg` files added to the manuals.
+Jack pinout and PTT
+jumper table published from the mainboard schematic/PCB. `MIC VOL` /
+`SPK VOL` operator text now follows the pot nets: `SPK VOL` is receive
+from the radio, `MIC VOL` is transmit to the radio. Human 2026-12-18:
+radio-to-RIGNEXO audio cables are straight; Kenwood-type and
+Baofeng-type radios are the same case and need no special pin-swap
+cable; any other radio needs a made-up cable and matching mic/speaker
+plugs. Do not infer a different jumper pair for those two radio types.
+Mode 3 CAT text still names the model `TS-2000` and omits the
+manufacturer brand.
 
 Read [`ROLE.md`](ROLE.md) and
 [`docs/documentation_truth_hard_rule.md`](../../docs/documentation_truth_hard_rule.md)
@@ -52,13 +65,15 @@ handoff.
 | D-DOC-13 | Closed | udev lists `4011`, `4091`, `4101` |
 | D-DOC-14 | Escalate architect | `firmware/docs/architecture.md` still groups modes 1–3 as `cafe:4011` and CDC `…-if03` |
 | D-DOC-15 | Escalate architect | `aprs_tnc_mode_architecture.md` KISS port still mentions `…-if03`; max body 512 vs as-built payload 511 (`KISS_FRAME_MAX` 512 includes command byte) |
+| D-DOC-16 | Escalate architect / overlay | Product docs omit the manufacturer brand. Remaining `Kenwood` wording: `firmware/docs/architecture.md`, `device_modes_architecture.md`, `cat_ptt_mode_architecture.md`, and overlay `AGENTS.md` Mode 3 parenthetical. Documenter does not rewrite those files |
+| D-DOC-17 | Closed in operator connections/troubleshooting | `MIC VOL` / `SPK VOL` had been swapped vs pot nets `RV1` (MIC/TX) and `RV2` (SPK/RX) |
 
 ## OPEN items (do not invent)
 
 | ID | Topic | Handling |
 | --- | --- | --- |
-| O-DOC-01 | Radio-specific cables | OPEN |
-| O-DOC-02 | PTT jumper map | OPEN |
+| O-DOC-01 | Radio-specific cables | Straight cables documented for Kenwood-type and Baofeng-type radios. Custom drawings and plug types for other radios remain OPEN |
+| O-DOC-02 | PTT jumper map | Closed from mainboard PCB nets `J1`/`J2`/`JP1`–`JP4`/`K1` |
 | O-DOC-03 | Audio lineup numbers | OPEN |
 | O-DOC-04 | Isolation rating | OPEN |
 | O-DOC-05 | VOX thresholds | Bench `BOARD_VOX_*`; published lineup OPEN |
@@ -77,9 +92,14 @@ handoff.
 - APRS architecture `…-if03` and 512-byte body wording → architect
 - Overlay Mode 4 label has no “experimental” word; overlay SVG stays
   overlay-owned
+- Remaining manufacturer-brand wording in architect contracts and overlay
+  `AGENTS.md` → architect / overlay owner
 
 ## Next documentation task (pending human)
 
-Fill OPEN cable/jumper/level/isolation/license facts when sources exist.
+Fill remaining OPEN custom-cable drawings, level, isolation, and license
+facts when sources exist.
+Assembled-unit solder state of `JP1`–`JP4` stays an observation on the
+board, not a published factory default.
 Architect amends remaining architecture USB lineage. Overlay experimental
 wording only if a human authorizes overlay work.

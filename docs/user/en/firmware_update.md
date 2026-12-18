@@ -19,6 +19,12 @@ The panel silkscreen does not label a BOOTSEL button. That control is on
 the MCU module inside the enclosure. Opening the case uses the same unplug
 rule as the mode button.
 
+![MCU module BOOT and RUN buttons on the mainboard](../../images/product-board.jpg)
+
+The module `BOOT` and `RUN` buttons are not the mode button. The mode
+button is `SW1`, beside the `2.5 mm` jack
+([Modes](modes.md)).
+
 ## Image names
 
 Use the image that matches the module:

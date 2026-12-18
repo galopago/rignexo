@@ -5,6 +5,8 @@
 RIGNEXO connects a computer to a ham radio over USB-C. Host software sees
 the USB name `RIGNEXO`.
 
+![RIGNEXO unit, back panel](docs/images/product-overview.jpg)
+
 Documentación en español: [docs/user/es/README.md](docs/user/es/README.md)
 
 The device has four boot modes. The `MODE` LED shows the active mode as
@@ -14,7 +16,7 @@ short dark flashes on a steady light:
 | --- | --- | --- |
 | 1 | `USB AUDIO + RTS PTT` | USB audio + serial; PTT on RTS |
 | 2 | `USB AUDIO + VOX PTT` | USB audio only; PTT from transmit audio |
-| 3 | `AUDIO + CAT TS-2000` | USB audio + serial; PTT with Kenwood TS-2000 `TX;` / `RX;` |
+| 3 | `AUDIO + CAT TS-2000` | USB audio + serial; PTT with TS-2000 `TX;` / `RX;` |
 | 4 | `KISS TNC (APRS 1200)` **experimental** | Serial KISS TNC, 1200 baud Bell 202 |
 
 The mode button is **internal**. Change mode with:
@@ -35,9 +37,12 @@ LED reference: [LED indicators](docs/reference/led_indicators.md)
 
 ## Open items
 
-Radio-specific cables, the internal PTT jumper table, audio lineup numbers,
-isolation rating, and a product license are still **OPEN**. Mode 4 is
-**experimental**. See
+Kenwood-type and Baofeng-type radios use straight audio cables. Any other
+radio needs a made-up cable and matching microphone/speaker plugs; those
+per-model drawings stay **OPEN**. Audio lineup numbers, isolation rating,
+and a product license are still **OPEN**. The jack pinout and PTT jumper
+table are in [docs/reference/connectors.md](docs/reference/connectors.md).
+Mode 4 is **experimental**. See
 [`agent-workspaces/documenter/handoff.md`](agent-workspaces/documenter/handoff.md).
 
 ## For developers and agents

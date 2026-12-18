@@ -39,8 +39,9 @@ espere y vuelva a conectar. El cambio de modo solo aplica en el arranque.
 4. Modo 2: detenga todo audio hacia el dispositivo de reproducción
    RIGNEXO.
 5. Modo 3: confirme que el programa usa PTT CAT, no RTS.
-6. Revise jumpers PTT y cable. La tabla verificada de jumpers sigue
-   **OPEN**; no pruebe combinaciones al azar con la radio conectada.
+6. Revise jumpers PTT y cable con
+   [Connectors](../../reference/connectors.md). No cambie jumpers con la
+   radio conectada.
 
 ## El LED PTT sigue apagado durante una prueba de transmisión
 
@@ -52,12 +53,15 @@ espere y vuelva a conectar. El cambio de modo solo aplica en el arranque.
 5. Modo 4: el host debe enviar una trama de datos KISS; RTS no dispara
    PTT.
 6. Confirme el contacto PTT del cable de radio y los jumpers internos.
+   Las radios tipo Kenwood y tipo Baofeng usan cables derechos; cualquier
+   otra radio necesita un cable hecho a medida
+   ([Conexiones y seguridad](connections_and_safety.md)).
 
 ## No hay audio de recepción en el programa (modos 1–3)
 
 1. Confirme modo 1, 2 o 3. El modo 4 no tiene audio USB.
 2. Dispositivo de entrada: captura RIGNEXO / `RIGNEXO Microphone`.
-3. Suba con moderación el volumen de la radio y `MIC VOL`. Los objetivos
+3. Suba con moderación el volumen de la radio y `SPK VOL`. Los objetivos
    numéricos siguen **OPEN**.
 4. Confirme que el cable de radio lleva el audio de recepción al camino
    `SPK`.
@@ -67,7 +71,7 @@ espere y vuelva a conectar. El cambio de modo solo aplica en el arranque.
 1. Dispositivo de salida: `RIGNEXO Speakers`.
 2. Restaure los altavoces predeterminados del computador para que el
    programa no quede mudo o enrutado a otro sitio.
-3. Ajuste `SPK VOL` y la entrada de micrófono/ACC de la radio. Los
+3. Ajuste `MIC VOL` y la entrada de micrófono/ACC de la radio. Los
    objetivos numéricos siguen **OPEN**.
 4. Confirme que el cable lleva el audio de transmisión al camino `MIC`.
 
@@ -86,7 +90,7 @@ espere y vuelva a conectar. El cambio de modo solo aplica en el arranque.
 3. Confirme que el host afirma DTR. El CDC del modo 4 espera
    `tud_cdc_connected()`. Tester 2026-12-18: DTR=0 durante 6 s → 0 bytes.
 4. Confirme que el audio de recepción de la radio llega a la interfaz
-   (`MIC VOL`, cable).
+   (`SPK VOL`, cable).
 5. Observe si los destellos oscuros de `MODE` se alargan tras el tráfico.
    Destellos off más largos significan que el firmware vio una trama con
    checksum correcto. Esa pista del LED acompaña al contador de tramas

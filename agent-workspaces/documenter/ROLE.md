@@ -42,7 +42,8 @@ handoff names the documenter as temporary owner.
 
 1. `firmware/src/board_config.h`, `usb_descriptors.c`, `mode_store.*`,
    `main.c`
-2. Panel/mainboard silkscreen `gr_text`
+2. Panel/mainboard silkscreen `gr_text`, plus mainboard jack and
+   `JP1`–`JP4` pad nets for connector/PTT routing
 3. `hardware/rignexo-overlay-graphic/AGENTS.md`
 4. Non-superseded `firmware/docs/` architecture
 5. Tester numeric evidence
@@ -63,7 +64,8 @@ Stale README/BUILD text loses to (1) and (2).
    equivalent meaning. Quote silkscreen/overlay in original English ham copy.
 8. **Safety first:** PTT jumpers, levels, isolation label, and unintended
    transmit warnings come before software setup.
-9. **Mode 3 honesty:** Kenwood TS-2000-style PTT only, not full radio CAT.
+9. **Mode 3 honesty:** TS-2000-style PTT only, not full radio CAT. Product
+   docs name the radio model `TS-2000` and omit the manufacturer brand.
 10. **Mode 4 honesty:** KISS modem; host does APRS. Product docs mark Mode 4
     **experimental**. Air RX only with tester CLOSED metrics.
 11. **Drift duty:** start each task by comparing docs to truth sources; log

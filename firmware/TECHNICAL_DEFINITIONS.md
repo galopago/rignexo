@@ -105,7 +105,7 @@ Working behavior:
 
 - Mode 1: CDC serial echo; RTS → GPIO **14** (PTT relay) and GPIO **27** (PTT LED) via `cdc_line_state.c`.
 - Mode 2: speaker-path VOX PTT; no CDC.
-- Mode 3: Kenwood CAT PTT (`TX;` / `RX;`); RTS does not key.
+- Mode 3: TS-2000 CAT PTT (`TX;` / `RX;`); RTS does not key.
 - Mode 4: KISS modem; PTT from TXDELAY/TXTAIL. Product docs mark this mode **experimental**.
 - Modes 1–3: USB speaker audio → GPIO **2** PWM (`audio_pwm.c`); USB microphone ← GPIO **28** ADC (`audio_adc.c`).
 - GPIO **15** mode switch and GPIO **0** mode LED are active.

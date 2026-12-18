@@ -26,6 +26,7 @@ silkscreen).
   - `2.5 mm` — `T: SPK` / `R: PTT` / `S: SPK`
   - `3.5 mm` — `T: PTT` / `R: MIC` / `S: MIC`
   - `See internal jumpers to route PTT signal`
+  - Full jack/PTT table, including shared-sleeve PTT: `docs/reference/connectors.md`
 - Back: `USB-C`, `MODE` LED, `PTT` LED, `MIC VOL`, `SPK VOL`
 - Four boot modes; internal mode button: hold + plug USB (overlay)
 
@@ -36,7 +37,7 @@ silkscreen).
 | --- | --- | --- | --- |
 | `USB AUDIO + RTS PTT` | `COMPOSITE` (1) | UAC2 + CDC | RTS (or DTR if configured) |
 | `USB AUDIO + VOX PTT` | `AUDIO_VOX` (2) | UAC2 only | speaker-path VOX |
-| `AUDIO + CAT TS-2000` | `COMPOSITE_CAT` (3) | UAC2 + CDC | Kenwood-style `TX;` / `RX;` **PTT only** |
+| `AUDIO + CAT TS-2000` | `COMPOSITE_CAT` (3) | UAC2 + CDC | TS-2000-style `TX;` / `RX;` **PTT only** |
 | `KISS TNC (APRS 1200)` | `APRS_TNC` (4) | CDC KISS only | modem TXDELAY/TXTAIL |
 
 **USB strings as-built:** manufacturer `RIGNEXO`; product `RIGNEXO interface`
@@ -69,6 +70,7 @@ in-tree.
 | `docs/user/**` | Operator EN+ES |
 | `docs/reference/**` | USB, connectors, LED, KISS, CAT |
 | `docs/builder/**` | Hardware overview |
+| `docs/images/` | Real-product HEIC originals plus JPEG browser copies |
 | `docs/` rules + this plan | Documenter methodology |
 
 ### Firmware operator / engineering (selected)
@@ -155,6 +157,7 @@ docs/reference/led_indicators.md
 docs/reference/kiss_tnc.md
 docs/reference/cat_ptt.md
 docs/builder/hardware_overview.md
+docs/images/README.md              # real-product photos; HEIC originals + JPEG copies
 ```
 
 `firmware/docs/` remains engineering architecture. The documenter indexes and
@@ -173,7 +176,7 @@ overlay strings stay in original English.
 | Configure WSJT-X / Direwolf / KISS app | How-to | `software_setup.md` |
 | Device does not TX / no audio / wrong mode | How-to | `troubleshooting.md` |
 | USB names, PIDs, CDC if03 vs mode 4 if0 | Reference | `usb_identity.md` |
-| Jack pin legends | Reference | `connectors.md` |
+| Jack pin legends and PTT jumpers | Reference | `connectors.md` |
 | MODE / PTT LEDs | Reference | `led_indicators.md` |
 | Why four USB personalities | Explanation | short section in root README + `modes.md` links |
 
@@ -186,8 +189,11 @@ Inventory, analog survey, documenter role, truth sources, this plan.
 ### Phase 1 — operator skeleton (EN+ES)
 
 **Landed:** root `README.md`, `docs/user/en|es/{getting_started,modes,connections_and_safety}.md`.
-Only verified facts. OPEN items stay OPEN (radio-specific cables, jumper
-table, final audio millivolts).
+Only verified facts. OPEN items stay OPEN (custom cables for radios that
+are not Kenwood-type or Baofeng-type, final audio millivolts). The jack
+pinout and PTT jumper table are published from mainboard PCB nets.
+Kenwood-type and Baofeng-type radios use straight cables (human rule
+2026-12-18).
 
 ### Phase 2 — operation
 

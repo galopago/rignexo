@@ -21,6 +21,11 @@ La serigrafía del panel no etiqueta un botón BOOTSEL. Ese control está en
 el módulo MCU dentro de la caja. Abrir la caja usa la misma regla de
 desconectar USB que el botón de modo.
 
+![Botones BOOT y RUN del módulo MCU en la placa principal](../../images/product-board.jpg)
+
+Los botones `BOOT` y `RUN` del módulo no son el botón de modo. El botón
+de modo es `SW1`, junto al jack `2.5 mm` ([Modos](modes.md)).
+
 ## Nombres de imagen
 
 Use la imagen que coincida con el módulo:

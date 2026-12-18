@@ -78,14 +78,14 @@ There is no RIGNEXO serial port in this mode.
 ## Mode 3 — `AUDIO + CAT TS-2000`
 
 1. Select RIGNEXO USB audio in and out.
-2. In the host program, choose rig **Kenwood TS-2000** (or the program’s
+2. In the host program, choose rig **TS-2000** (or the program’s
    equivalent TS-2000 CAT profile).
 3. CAT serial port: the RIGNEXO serial port.
 4. PTT method: **CAT**.
 5. Handshake: **None**.
 6. Tune **the real radio** on its own controls.
 
-RIGNEXO answers a small Kenwood CAT set so the host can key PTT with
+RIGNEXO answers a small TS-2000 CAT set so the host can key PTT with
 `TX;` / `TX0;` / `TX1;` and `RX;`. After power-up, host queries start from
 a stored default profile (VFO 14.074 MHz, USB). Those CAT values live in
 RIGNEXO RAM. They stay inside the interface; set frequency on the radio.

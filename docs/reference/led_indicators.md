@@ -2,6 +2,8 @@
 
 Reference for the RIGNEXO `MODE` and `PTT` LEDs on the back panel.
 
+![Back panel MODE and PTT LEDs](../images/product-back.jpg)
+
 Operator steps: [`docs/user/en/modes.md`](../user/en/modes.md),
 [`docs/user/es/modes.md`](../user/es/modes.md).
 

@@ -5,6 +5,12 @@ sources and does not authorize PCB edits.
 
 Operator wiring: [`connectors.md`](../reference/connectors.md).
 
+![Mainboard, component side](../images/product-board.jpg)
+
+![Mainboard reverse with PTT solder jumpers](../images/product-board-reverse.jpg)
+
+![Internal mode button SW1](../images/product-mode-button.jpg)
+
 ## Folders
 
 | Path | Contents |

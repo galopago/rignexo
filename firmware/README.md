@@ -32,7 +32,7 @@ Four boot modes (`docs/device_modes_architecture.md`):
 | --- | --- | --- |
 | 1 `COMPOSITE` | UAC2 + CDC | RTS (default) |
 | 2 `AUDIO_VOX` | UAC2 only | speaker-path VOX |
-| 3 `COMPOSITE_CAT` | UAC2 + CDC | Kenwood TS-2000 `TX;` / `RX;` (PTT only) |
+| 3 `COMPOSITE_CAT` | UAC2 + CDC | TS-2000 `TX;` / `RX;` (PTT only) |
 | 4 `APRS_TNC` **experimental** | CDC KISS only | modem TXDELAY/TXTAIL |
 
 USB strings: manufacturer `RIGNEXO`; product `RIGNEXO interface` or

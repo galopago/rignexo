@@ -31,6 +31,13 @@ supported operator personalities.
 
 - [Hardware overview](builder/hardware_overview.md)
 
+## Images
+
+Real-unit photographs: [`images/`](images/README.md). HEIC originals stay
+in that folder; manuals use the JPEG copies.
+
+![RIGNEXO unit, back panel](images/product-overview.jpg)
+
 ## Firmware engineering
 
 Normative contracts stay under [`firmware/docs/`](../firmware/docs/).

@@ -55,7 +55,7 @@ supported operator personalities.
 | --- | --- | --- | --- |
 | 1 `COMPOSITE` | UAC2 + CDC, PID `0x4011` | `…-if03`; echo; RTS → GPIO **14** / **27** | 48 kHz PWM GPIO **2**, ADC GPIO **28** |
 | 2 `AUDIO_VOX` | UAC2 only, PID `0x4050` | no CDC; speaker-path VOX | same audio path |
-| 3 `COMPOSITE_CAT` | UAC2 + CDC, PID `0x4091` | `…-if03`; Kenwood `TX;`/`RX;` PTT | same audio path |
+| 3 `COMPOSITE_CAT` | UAC2 + CDC, PID `0x4091` | `…-if03`; TS-2000 `TX;`/`RX;` PTT | same audio path |
 | 4 `APRS_TNC` **experimental** | CDC only, PID `0x4101` | `…-if00`; KISS; modem PTT | no UAC2 |
 
 Mode switch GPIO **15** and mode LED GPIO **0** are active at runtime

@@ -16,12 +16,16 @@ No conecte todavía cables de radio en los jacks `2.5 mm` o `3.5 mm`.
 Primero confirme que el computador ve RIGNEXO y que puede leer el LED
 `MODE`.
 
+![Panel frontal: jacks de 2.5 mm y 3.5 mm](../../images/product-front.jpg)
+
 ## 2. Conecte USB-C
 
 Conecte el USB-C de la parte trasera de RIGNEXO al computador. La interfaz
 se alimenta por USB.
 
 Observe el panel trasero:
+
+![Panel trasero: USB-C, MODE, PTT, MIC VOL, SPK VOL](../../images/product-back.jpg)
 
 - LED `MODE`: casi siempre encendido, con destellos oscuros cortos
 - LED `PTT`: apagado mientras la radio no está en transmisión
@@ -70,14 +74,17 @@ más adelante un sonido ajeno no salga hacia la radio.
 Ya identificó el modo y el nombre USB. Siguiente:
 
 1. Lea [Conexiones y seguridad](connections_and_safety.md).
-2. Confirme jumpers de PTT y cables de radio. La tabla de jumpers y los
-   cables por radio siguen **OPEN** en esta documentación; use las leyendas
-   de los jacks del panel frontal y el manual de su radio.
+2. Confirme jumpers de PTT y cables de radio con
+   [Conexiones y seguridad](connections_and_safety.md). Las radios tipo
+   Kenwood y tipo Baofeng usan cables derechos. Cualquier otra radio
+   necesita un cable hecho para esa radio y conectores de
+   micrófono/altavoz que se adapten.
 3. Continúe con [Configuración de software](software_setup.md).
 
 ## Lo que esta primera sesión no cubre
 
-- Pinouts de cable para un transceptor concreto
+- Dibujos de cable a medida para una radio que no sea tipo Kenwood ni
+  tipo Baofeng
 - Alineación numérica de `MIC VOL` / `SPK VOL`
 - Grabación de firmware — vea [Actualización de firmware](firmware_update.md)
 - Tratar el modo 4 experimental como un producto APRS terminado en aire
