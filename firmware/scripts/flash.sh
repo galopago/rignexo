@@ -13,7 +13,7 @@ case "${CHIP}" in
 esac
 
 BUILD_DIR="${BUILD_DIR:-${FIRMWARE_DIR}/build/${CHIP}}"
-UF2="${BUILD_DIR}/rpi_pico_composite_sound_serial.uf2"
+UF2="${BUILD_DIR}/rignexo-${CHIP}.uf2"
 PICOTOOL="${PICOTOOL:-picotool}"
 
 if [[ ! -f "${UF2}" ]]; then

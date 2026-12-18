@@ -107,9 +107,15 @@ wins by order) and `shim/` (no-op `kiss_maybe_append_crc16`); (b) RIGNEXO
 `src/opentnc_rx/` ships its own `biquad.h`/`fp32.h` (identical content today)
 and is on the target include path (`CMakeLists.txt:69`) until §6 removal.
 Gate **G2c** verifies resolution with `-M`; do not rely on "it compiles".
-Compile defs: `CONFIG_FPU=1` for RP2350. Mode-4 sources compile at `-O3`
-(per-source `COMPILE_OPTIONS`), the proven setting (F2), even though the
-rest of the image stays `MinSizeRel`.
+Compile defs: `CONFIG_FPU=1` (RP2350 hard-float path; also present on the
+RP2040 compile line). Mode-4 sources compile at the image default
+**`-Os`** (`CMAKE_BUILD_TYPE=MinSizeRel`, `-g -Os -DNDEBUG`). D87.1
+(2026-12-18) withdrew the earlier `-O3` sentence: gcc never received
+`-O3` (14/14 Mode-4 TUs, both chips, `-O3` count 0) and G1 air PASS
+(`ov=0`, half steps 600–601 / 2 s, `dec=2`, 2 KISS) was measured on that
+`-Os` image. pico-native’s own UF2 remains a `Release` `-O3` build; that
+does not change the RIGNEXO as-built flag. Evidence:
+`agent-workspaces/architect/note_D87_Os_closed_2026-12-18.md`.
 
 ## 5. Exhaustive allowed deltas (everything else must hash-match)
 
@@ -120,7 +126,7 @@ rest of the image stays `MinSizeRel`.
 | **D-2** | `main.c` → `mode4_tnc.c` | remove `stdio_init_all()`; `main()` → `mode4_init()` (kiss parser init, `afsk_init`, `afsk_set_rx_callback`, `afsk_rx_start`) + `mode4_task()` (body of the `while(true)` minus `tud_task()` and LED). `tud_task()` stays in RIGNEXO `main.c`. Keep `#boot`/`#dbg` text, CDC writes (`tud_cdc_*`, itf 0) unchanged. | RIGNEXO owns `tusb_init` and descriptors; SDK stdio-USB would be a second TinyUSB owner. `#dbg` is the tester evidence channel. |
 | **D-3** | `include/board_pins.h` | none. Values already equal `board_config.h` (F5); no assert, no new code. | Pico-native works as is. |
 | **D-4** | `src/main.c` (RIGNEXO) | Mode-4 branch calls `mode4_init()/mode4_task()` instead of `kiss_cdc_init/afsk_init/afsk_task`; `tud_umount_cb` Mode-4 branch calls `ptt_force_inactive()` (already called) and no `afsk_shutdown`. | Wiring only. |
-| **D-5** | `CMakeLists.txt` | add `src/mode4_tnc/**` sources + per-source `-O3` and include dirs; link `hardware_gpio hardware_timer hardware_clocks` if missing (pico-native links `hardware_{adc,pwm,dma,gpio,timer,clocks}`). | Build. |
+| **D-5** | `CMakeLists.txt` | add `src/mode4_tnc/**` sources + include dirs; `CONFIG_FPU=1`; link `hardware_gpio hardware_timer hardware_clocks` if missing (pico-native links `hardware_{adc,pwm,dma,gpio,timer,clocks}`). Optimisation stays the image `-Os` (D87.1). A leftover `COMPILE_OPTIONS "-O3"` does not reach gcc and is not a functional delta. | Build. |
 
 Not deltas, and must not be touched: ADC (`adc_fifo_setup(true,true,1,true,false)`,
 `adc_set_clkdiv(48000000.0f/38400-1.0f)`=1249), 128/ring-8 DMA, shared

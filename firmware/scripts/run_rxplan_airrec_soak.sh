@@ -7,7 +7,7 @@ PORT="${1:-}"
 SECONDS_ARG="${2:-120}"
 
 if [[ -z "${PORT}" ]]; then
-  PORT="$(ls /dev/serial/by-id/*TinyUSB*if00* 2>/dev/null | head -1 || true)"
+  PORT="$(ls /dev/serial/by-id/usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00 2>/dev/null | head -1 || true)"
 fi
 if [[ -z "${PORT}" ]]; then
   PORT="$(ls /dev/ttyACM* 2>/dev/null | head -1 || true)"

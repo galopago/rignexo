@@ -78,25 +78,37 @@ Pin notes:
 - GPIO **28**, **2**, **14**: radio audio in/out and PTT relay — wire to the transceiver interface.
 - GPIO **27**: PTT / TX status LED — external LED (GPIO → resistor → LED → GND). Follows the same state as PTT (high = transmitting).
 - GPIO **15** (`MODE_SWITCH`): pushbutton to **+3.3V** with pull-down to GND (pressed = high); **held at power-up / USB attach** advances the persistent device mode (cyclic). Ignored while running. See `docs/device_modes_architecture.md`.
-- GPIO **0** (`MODE_LED`): exclusive owner after boot LED start (PIO). Pattern = mostly ON with **1** short OFF (`COMPOSITE`) or **2** short OFFs (`AUDIO_VOX`) per ~1 s cycle — not a 50% blink. **MUST NOT** use Waveshare default UART0 TX on GPIO 0 / `stdio_init_all()` that remuxes pin 0. On-module WS2812 (GPIO 16) is not MODE_LED. See `docs/device_modes_architecture.md`.
+- GPIO **0** (`MODE_LED`): exclusive owner after boot LED start (PIO). Pattern = mostly ON with **1–4** short OFF pulses matching the active mode (`COMPOSITE` … `APRS_TNC`) — not a 50% blink. **MUST NOT** use Waveshare default UART0 TX on GPIO 0 / `stdio_init_all()` that remuxes pin 0. On-module WS2812 (GPIO 16) is not MODE_LED. See `docs/device_modes_architecture.md`.
 
 Free header GPIOs (not assigned): **29, 26, 8, 7, 6, 5, 4, 3, 1**.
 
 ## Current Firmware Stage
 
-Firmware is based on the official TinyUSB **`cdc_uac2`** example, built with TinyUSB `family_support.cmake` + Pico SDK (`BOARD=pico_sdk`, `PICO_BOARD=waveshare_rp2350_zero`).
+Firmware is based on TinyUSB **`cdc_uac2`** plus project mode, CAT, VOX,
+and KISS code, built with TinyUSB `family_support.cmake` + Pico SDK
+(`BOARD=pico_sdk`, `PICO_BOARD=waveshare_rp2350_zero`).
 
-USB layout (official example):
+USB IDs: VID **`0xCafe`**, manufacturer **RIGNEXO**. Source:
+`src/usb_descriptors.c`.
 
-- USB audio interfaces **0–2** (control, speaker streaming, microphone streaming).
-- USB CDC interfaces **3–4** (comm, data); host CDC port is **`…-if03`**.
-- USB IDs: VID **`0xCafe`**, product **TinyUSB headset** (official example descriptors).
+| Mode | PID | Product | Host surface | CDC by-id (Linux, measured 2026-12-18) |
+| --- | --- | --- | --- | --- |
+| 1 `COMPOSITE` | `0x4011` | `RIGNEXO interface` | UAC2 + CDC | `usb-RIGNEXO_RIGNEXO_interface_*-if03` |
+| 2 `AUDIO_VOX` | `0x4050` | `RIGNEXO interface` | UAC2 only | none |
+| 3 `COMPOSITE_CAT` | `0x4091` | `RIGNEXO interface` | UAC2 + CDC | `usb-RIGNEXO_RIGNEXO_interface_*-if03` |
+| 4 `APRS_TNC` | `0x4101` | `RIGNEXO KISS TNC` | CDC only | `usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00` |
 
-Working behavior (validated on hardware):
+Modes 1 and 3: USB audio interfaces **0–2**, CDC interfaces **3–4**.
+Mode 2: audio only. Mode 4: CDC from interface **0**, no UAC2.
 
-- USB CDC serial echo (no `tud_cdc_connected()` gate).
-- RTS → GPIO **14** (PTT relay) and GPIO **27** (PTT LED) via `cdc_line_state.c`.
-- USB speaker audio → GPIO **2** PWM (`audio_pwm.c`); USB microphone ← GPIO **28** ADC (`audio_adc.c`).
+Working behavior:
+
+- Mode 1: CDC serial echo; RTS → GPIO **14** (PTT relay) and GPIO **27** (PTT LED) via `cdc_line_state.c`.
+- Mode 2: speaker-path VOX PTT; no CDC.
+- Mode 3: Kenwood CAT PTT (`TX;` / `RX;`); RTS does not key.
+- Mode 4: KISS modem; PTT from TXDELAY/TXTAIL. Product docs mark this mode **experimental**.
+- Modes 1–3: USB speaker audio → GPIO **2** PWM (`audio_pwm.c`); USB microphone ← GPIO **28** ADC (`audio_adc.c`).
+- GPIO **15** mode switch and GPIO **0** mode LED are active.
 
 Source layout: `src/` (application), `scripts/` (build/flash/host checks), TinyUSB at `external/tinyusb` (cloned by `scripts/build.sh` under `firmware/`).
 
@@ -210,7 +222,10 @@ The final desired host-facing behavior is a practical combination of:
 - One audio function for receive/transmit audio.
 - One serial/control function for RTS/PTT control.
 
-The current firmware implements composite CDC + UAC2 with speaker PWM (GPIO **2**) and microphone ADC capture (GPIO **28**).
+As-built firmware implements four boot modes. Modes 1 and 3 are CDC + UAC2
+with speaker PWM (GPIO **2**) and microphone ADC capture (GPIO **28**).
+Mode 2 is UAC2 only. Mode 4 is CDC KISS only and is **experimental** in
+product documentation.
 
 ## Firmware Architecture Definitions
 

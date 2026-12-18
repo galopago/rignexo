@@ -12,12 +12,15 @@ root `BUILD.md`.
 
 ## Levels
 
-- Build: `./scripts/build.sh` (default `CHIP=rp2350` → `build/rp2350/`;
-  `CHIP=rp2040` → `build/rp2040/`).
+- Build: `./scripts/build.sh` (default `CHIP=rp2350` →
+  `build/rp2350/rignexo-rp2350.uf2`; `CHIP=rp2040` →
+  `build/rp2040/rignexo-rp2040.uf2`).
 - Flash: `./scripts/flash.sh` / `picotool` / UF2 mount copy.
 - Host serial: `./scripts/check_serial.sh`, `./scripts/test_rts.sh`.
-- Host audio: select **TinyUSB headset** playback/capture in the OS mixer;
-  observe PWM / ADC pins as required by the handoff.
+  Resolve CDC by-id as `usb-RIGNEXO_RIGNEXO_interface_*-if03` (modes 1/3)
+  or `usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00` (mode 4).
+- Host audio: select **RIGNEXO interface** playback/capture in the OS mixer
+  (modes 1–3); observe PWM / ADC pins as required by the handoff.
 - Hardware: human confirmation of GPIO levels (PTT, TX indicator) and passive
   audio network behavior.
 
@@ -35,9 +38,12 @@ Each run must be documented in `agent-workspaces/tester/test_runs.md` with:
 ## Initial Criteria (as-built composite device)
 
 - Project configures and links for the selected chip/board.
-- UF2/ELF produced under `build/<chip>/`.
-- After flash: USB enumerates as composite CDC + UAC2 (**TinyUSB headset**,
-  VID `0xCafe`); CDC data port is `…-if03`.
+- UF2/ELF produced under `build/<chip>/rignexo-<chip>.*`.
+- After flash, mode 1: USB enumerates as composite CDC + UAC2
+  (`cafe:4011`, manufacturer **RIGNEXO**, product **RIGNEXO interface**);
+  CDC data port is `usb-RIGNEXO_RIGNEXO_interface_*-if03`.
+  Mode 4: `cafe:4101` **RIGNEXO KISS TNC**, CDC
+  `usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00`.
 - CDC echo responds without requiring `tud_cdc_connected()` gating.
 - RTS (default) drives PTT + TX indicator per `src/board_config.h`.
 - Speaker path can feed PWM; microphone path can sample ADC when the

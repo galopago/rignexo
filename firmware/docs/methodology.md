@@ -4,6 +4,12 @@ The methodology divides firmware work into three independent roles. Each role
 keeps its own record and only touches shared files when the handoff authorizes
 it.
 
+A fourth product role, **documenter**, lives at the repository root
+([`../../AGENTS.md`](../../AGENTS.md)). The documenter writes operator /
+builder product docs and drift reports. The documenter does **not** join the
+firmware construction loop and does **not** own normative architecture under
+`firmware/docs/`.
+
 All agentic development methodology documentation in this firmware tree is
 maintained in English.
 
@@ -20,9 +26,9 @@ maintained in English.
 - If unverified → label **UNVERIFIED** / **BLOCKED on measurement**; do not
   invent a comforting story.
 
-This rule applies equally to architect, implementer, and tester. Lazy shortcuts
-here caused the demod and debug disasters; repeating them is a methodology
-defect.
+This rule applies equally to architect, implementer, tester, and (for any
+“works / air-proven” sentence) the documenter. Lazy shortcuts here caused the
+demod and debug disasters; repeating them is a methodology defect.
 
 ## Role Boundary Check
 
@@ -43,12 +49,18 @@ Before any agent edits files or runs commands, it must ask:
    budget box, or propose a catastrophic gutting while a higher ladder rung
    is open? If yes, stop — rewrite per `architect_pico_budget_hard_rule.md`.
 7. **Am I unsure?** Ask the human before proceeding. Do not guess.
+8. **(Documenter)** Product manuals and root documentation live outside this
+   firmware three-role loop. If the task is operator docs or product drift,
+   stop and redirect to *act as documenter* (`../../AGENTS.md`).
+9. **(Firmware roles)** Do not rewrite root product docs or documenter hard
+   rules unless a handoff names you temporary owner.
 
 Each workspace includes a role-specific guide:
 
 - `agent-workspaces/architect/ROLE.md`
 - `agent-workspaces/implementer/ROLE.md`
 - `agent-workspaces/tester/ROLE.md`
+- repository `agent-workspaces/documenter/ROLE.md` (documenter)
 
 ## Roles
 
@@ -154,6 +166,25 @@ architecture or handoffs in `agent-workspaces/architect/`, and does **not**
 change acceptance criteria. If a fix is required, return reproducible evidence
 to the architect or note that the implementer must apply an authorized fix.
 
+### Documenter (product role, repository root)
+
+Writes RIGNEXO product documentation and records drift against as-built
+firmware, silkscreen, and overlay labels.
+
+- Owns repository `docs/**` product plan/rules and later user/reference/
+  builder docs, plus `agent-workspaces/documenter/`.
+- Obeys [`../../docs/documentation_truth_hard_rule.md`](../../docs/documentation_truth_hard_rule.md)
+  and [`../../docs/documenter_role_hard_stop.md`](../../docs/documenter_role_hard_stop.md).
+- Does **not** edit `src/`, KiCad, overlay SVG, or normative
+  `firmware/docs/*architecture*.md`.
+- Does **not** compile, flash, or CLOSE hardware claims.
+- Operator guides, when written, are English and Spanish. Methodology stays
+  English.
+
+**Role boundary:** If asked to implement firmware or change architecture,
+stop and redirect. Firmware agents do not author the operator manual unless
+the human switches role to documenter.
+
 ## Workflow
 
 ```mermaid
@@ -163,11 +194,15 @@ flowchart TD
     Implementer -->|"firmware and notes"| Tester[Tester]
     Tester -->|"validation evidence"| Human
     Tester -->|"reproducible bugs"| Architect
+    Tester -->|"CLOSED or drift"| Documenter[Documenter]
+    Documenter -->|"product docs"| Human
+    Documenter -->|"contract conflict"| Architect
 ```
 
 ## Conflict Prevention Policy
 
-- An agent works primarily in its own folder under `agent-workspaces/`.
+- An agent works primarily in its own folder under `agent-workspaces/`
+  (firmware roles) or repository `agent-workspaces/documenter/` (documenter).
 - Every agent must run the **Role Boundary Check** before starting work.
 - Code changes must list expected files before work starts.
 - If an unexpected file appears, update the handoff before touching it.

@@ -80,7 +80,7 @@ Full contract: [`device_modes_architecture.md`](device_modes_architecture.md).
 
 - Sibling `../hardware/` PCB work (separate ownership).
 - Active analog isolation / amplification unless a later handoff requires it.
-- Custom USB VID/PID branding (as-built keeps TinyUSB example IDs).
+- Custom USB VID branding (as-built keeps VID `0xCafe`). Product strings are RIGNEXO (`usb_descriptors.c`).
 
 ## Stack
 
@@ -91,17 +91,17 @@ Full contract: [`device_modes_architecture.md`](device_modes_architecture.md).
 | Board (compat) | `waveshare_rp2040_zero` (**RP2040-Zero**, same GPIO map) |
 | SDK | Raspberry Pi Pico SDK (`PICO_SDK_DIR`, default `/home/libertad/pico/pico-sdk`) |
 | USB stack | TinyUSB device stack, **no RTOS** (`CFG_TUSB_OS = OPT_OS_NONE`) |
-| USB example base | Official TinyUSB **`cdc_uac2`** composite headset + CDC |
+| USB example base | Official TinyUSB **`cdc_uac2`** composite + CDC; as-built strings are RIGNEXO |
 | TinyUSB integration | `family_support.cmake` (`FAMILY=rp2040`, `BOARD=pico_sdk`) |
 | TinyUSB git ref | Pinned `375e20090a0a60fd2d47ba6553d189e05482dfea` (not floating `master`) |
 | Build generator | CMake + Ninja via `./scripts/build.sh` |
-| Artefacts | `build/<chip>/rpi_pico_composite_sound_serial.{uf2,elf,…}` |
+| Artefacts | `build/<chip>/rignexo-<chip>.{uf2,elf,bin,hex,map}` |
 | Linked SDK libs | `hardware_pwm`, `hardware_adc` (plus TinyUSB/family defaults) |
 
 CMake entry ([`CMakeLists.txt`](../CMakeLists.txt)):
 
 - Requires `TINYUSB_ROOT` with `hw/bsp/family_support.cmake`.
-- Project name: `rpi_pico_composite_sound_serial`.
+- Project name: `rignexo-<chip>` (`rignexo-rp2350` / `rignexo-rp2040`).
 - Sources: all application `.c` files under `src/` listed explicitly.
 - `family_configure_device_example(... noos)`.
 
@@ -175,10 +175,12 @@ Interfaces ([`usb_descriptors.h`](../src/usb_descriptors.h)):
 
 Host CDC port: **`…-if03`** under `/dev/serial/by-id/`.
 
-Device identity (as-built example IDs):
+Device identity (as-built, `src/usb_descriptors.c`):
 
 - VID: `0xCafe`
-- Product string lineage: **TinyUSB headset** (example descriptors)
+- Manufacturer: **RIGNEXO**
+- Product, modes 1–3: **RIGNEXO interface** (`cafe:4011` composite)
+- Product, mode 4: **RIGNEXO KISS TNC** (`cafe:4101`, CDC only)
 - Device class: Misc / IAD
 
 TinyUSB classes enabled ([`tusb_config.h`](../src/tusb_config.h)):
@@ -271,7 +273,7 @@ Host validation entry points: `BUILD.md`, `docs/test_strategy.md`,
 | Run build/flash/host checks | Tester |
 | Specify chip/board/contracts | Architect |
 
-Default artefact path: `build/rp2350/rpi_pico_composite_sound_serial.uf2`.
+Default artefact path: `build/rp2350/rignexo-rp2350.uf2`. RP2040: `build/rp2040/rignexo-rp2040.uf2`.
 
 ## Non-Goals (As-Built Stage)
 

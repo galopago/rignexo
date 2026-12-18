@@ -387,8 +387,9 @@ unknown.
 - `COMPOSITE_CAT`: same USB surface as `COMPOSITE`; CDC carries Kenwood CAT.
 - `APRS_TNC`: **CDC only** (KISS); UAC2 MUST NOT appear; see
   `aprs_tnc_mode_architecture.md`.
-- Product ID SHOULD differ between modes (use the existing TinyUSB-style PID
-  bitmap / a dedicated bit) so hosts do not reuse stale COM port bindings.
+- Product ID MUST differ between modes (PID bitmap in `usb_descriptors.c`:
+  composite `0x4011`, VOX `0x4050`, CAT `0x4091`, TNC `0x4101`) so hosts do
+  not reuse stale COM port bindings.
 - Firmware MUST NOT disconnect/reconnect USB at runtime to switch modes in v1.
 
 ## PTT by Mode

@@ -1,3 +1,67 @@
+# Implementer handoff — host scripts off TinyUSB product strings
+
+```text
+Date: 2026-12-18
+Status: CODE LANDED — scripts and BUILD.md host note. USB descriptors already RIGNEXO.
+```
+
+`src/usb_descriptors.c` already enumerates as manufacturer `RIGNEXO`, product `RIGNEXO interface` (modes 1–3) or `RIGNEXO KISS TNC` (mode 4). Artefacts are `rignexo-<chip>`.
+
+Still looked for the TinyUSB example names:
+- `scripts/check_serial.sh`
+- `scripts/test_rts.sh`
+- `scripts/run_rxplan_airrec_soak.sh`
+- `scripts/99-rp2350-hf.rules` (also only matched PID `4011`)
+
+Scripts now match `usb-RIGNEXO_RIGNEXO_interface_*-if03` and `usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00`, and the udev rule covers `4011`, `4091`, `4101`. TinyUSB remains the USB stack and the build clone; those references stay.
+
+Architect docs still describe lineage: `TECHNICAL_DEFINITIONS.md`, `docs/architecture.md`. Not edited here.
+
+# Implementer handoff — D87.1 dead `-O3` line (hygiene, not urgent)
+
+```text
+ID: RGNX_FW_M4_PICO_NATIVE1_OS
+Date: 2026-12-18
+Status: CODE LANDED — COMPILE_OPTIONS "-O3" removed. CONFIG_FPU=1 and includes kept. Not rebuilt here.
+Contract: docs/mode4_pico_native_adoption.md D87.1
+Note: agent-workspaces/architect/note_D87_Os_closed_2026-12-18.md
+```
+
+`CMakeLists.txt` still sets `COMPILE_OPTIONS "-O3"` on the 14 Mode-4
+sources. gcc does not receive it: tester and architect both measured
+`-Os` only, `-O3` count 0, both chips. G1 already passed on that `-Os`
+image.
+
+Do: delete only the `COMPILE_OPTIONS "-O3"` line. Keep
+`COMPILE_DEFINITIONS "CONFIG_FPU=1"` and the include directories.
+
+Do not: change `CMAKE_BUILD_TYPE`, add `-O3` by another CMake form, or
+retune Mode 4. After the edit the compile line must still be `-Os` and
+`-O3` count 0. No flash required for this hygiene.
+
+# Implementer handoff — binary name `rignexo-<chip>`
+
+```text
+Date: 2026-12-18
+Status: CODE LANDED — not rebuilt here
+Human: rename artefacts to match the project; chose rignexo-rp2350 / rignexo-rp2040
+```
+
+`PROJECT_NAME` was the TinyUSB example `rpi_pico_composite_sound_serial`. CMake now sets it from `CHIP` (`build.sh` passes `-DCHIP`). Outputs:
+
+- `build/rp2350/rignexo-rp2350.{uf2,elf,bin,hex,map}`
+- `build/rp2040/rignexo-rp2040.{uf2,elf,bin,hex,map}`
+
+`scripts/flash.sh` reads the new UF2 name. An old CMake cache keeps the previous target name until `build/<chip>` is reconfigured (`rm -rf build/rp2350 build/rp2040` then `./scripts/build.sh`).
+
+Architect doc still lists the old path: `docs/architecture.md` lines 98, 104, 274. Tester procedure: `agent-workspaces/tester/procedures.md`.
+
+```bash
+rm -rf build/rp2350 build/rp2040
+./scripts/build.sh
+CHIP=rp2040 ./scripts/build.sh
+```
+
 # Implementer handoff — `M4_PICO_NATIVE1`
 
 ```text

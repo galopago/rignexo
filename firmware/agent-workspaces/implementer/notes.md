@@ -1,5 +1,11 @@
 # Implementer notes
 
+## D87.1 hygiene — 2026-12-18
+
+Removed `COMPILE_OPTIONS "-O3"` from the Mode-4 sources in `CMakeLists.txt`.
+`CONFIG_FPU=1` and the include directories stay. Tester re-check (no flash):
+Mode-4 compile lines still `-Os`, `-O3` count 0 on rp2350 and rp2040.
+
 ## M4_PICO_NATIVE1 (D87) — 2026-12-01
 
 Mode 4 device path is `src/mode4_tnc/` (pico-native verbatim + D-1/D-1b/D-2).

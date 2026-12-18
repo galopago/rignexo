@@ -14,7 +14,18 @@ endif()
 
 include(${TINYUSB_ROOT}/hw/bsp/family_support.cmake)
 
-set(PROJECT_NAME rpi_pico_composite_sound_serial)
+# Artefact basename: rignexo-rp2350 / rignexo-rp2040 (uf2, elf, bin, hex, map).
+if(NOT DEFINED CHIP)
+  if(DEFINED PICO_BOARD AND PICO_BOARD MATCHES "rp2040")
+    set(CHIP rp2040)
+  else()
+    set(CHIP rp2350)
+  endif()
+endif()
+if(NOT CHIP STREQUAL "rp2350" AND NOT CHIP STREQUAL "rp2040")
+  message(FATAL_ERROR "CHIP=${CHIP} (expected rp2350 or rp2040)")
+endif()
+set(PROJECT_NAME "rignexo-${CHIP}")
 project(${PROJECT_NAME} C CXX ASM)
 
 family_initialize_project(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR})
@@ -78,7 +89,6 @@ set(MODE4_SOURCES
   ${MODE4_DIR}/shim/sinetable.c
 )
 set_source_files_properties(${MODE4_SOURCES} PROPERTIES
-  COMPILE_OPTIONS "-O3"
   COMPILE_DEFINITIONS "CONFIG_FPU=1"
 )
 set_property(SOURCE ${MODE4_SOURCES} APPEND PROPERTY INCLUDE_DIRECTORIES

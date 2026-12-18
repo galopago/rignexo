@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Product Overlay: RIGNEXO (Isolated Ham Radio Interface)
+  Printable Enclosure Area: X = 45.0 mm, Y = 40.5 mm (1:1 scale in mm)
+  Canvas includes 2.0 mm outer margin so corner alignment crosses sit cleanly inside the page:
+    Corner cross centers: (2.0, 2.0), (47.0, 2.0), (2.0, 42.5), (47.0, 42.5) -> 45.0 x 40.5 mm
+  Typography: B612 Bold (unitless font-size = mm in Inkscape viewBox)
+  Color: Single-color monochrome (#000000) on transparent background (DTF / UV / silkscreen / laser ready)
+-->
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="49.0mm" height="44.5mm"
+     viewBox="0 0 49.0 44.5">
+  <g id="alignment_crosses" stroke="#000000" stroke-width="0.20">
+    <!-- Top-left corner (2.0, 2.0) -->
+    <g id="corner_tl">
+      <line x1="1.4" y1="2.0" x2="2.6" y2="2.0"/>
+      <line x1="2.0" y1="1.4" x2="2.0" y2="2.6"/>
+    </g>
+    <!-- Top-right corner (47.0, 2.0) -->
+    <g id="corner_tr">
+      <line x1="46.4" y1="2.0" x2="47.6" y2="2.0"/>
+      <line x1="47.0" y1="1.4" x2="47.0" y2="2.6"/>
+    </g>
+    <!-- Bottom-left corner (2.0, 42.5) -->
+    <g id="corner_bl">
+      <line x1="1.4" y1="42.5" x2="2.6" y2="42.5"/>
+      <line x1="2.0" y1="41.9" x2="2.0" y2="43.1"/>
+    </g>
+    <!-- Bottom-right corner (47.0, 42.5) -->
+    <g id="corner_br">
+      <line x1="46.4" y1="42.5" x2="47.6" y2="42.5"/>
+      <line x1="47.0" y1="41.9" x2="47.0" y2="43.1"/>
+    </g>
+  </g>
+
+  <g id="printable_area_45x40_5" transform="translate(2.0, 2.0)">
+    <g id="panel_guides" fill="none" stroke="#000000">
+      <!-- Header separator with inline section title: MODES (LED BLINKS) -->
+      <line x1="2.2" y1="12.6" x2="11.4" y2="12.6" stroke-width="0.4"/>
+      <line x1="33.6" y1="12.6" x2="42.8" y2="12.6" stroke-width="0.4"/>
+
+      <!-- Footer separator -->
+      <line x1="2.2" y1="34.6" x2="42.8" y2="34.6" stroke-width="0.4"/>
+
+      <!-- Monochrome rounded badges for mode numbers (1-4 LED blinks) -->
+      <rect x="2.6" y="14.9" width="4.0" height="3.8" rx="0.6" ry="0.6" stroke-width="0.45"/>
+      <rect x="2.6" y="19.7" width="4.0" height="3.8" rx="0.6" ry="0.6" stroke-width="0.45"/>
+      <rect x="2.6" y="24.5" width="4.0" height="3.8" rx="0.6" ry="0.6" stroke-width="0.45"/>
+      <rect x="2.6" y="29.3" width="4.0" height="3.8" rx="0.6" ry="0.6" stroke-width="0.45"/>
+    </g>
+
+    <g id="overlay_labels">
+      <!-- Product Name -->
+      <text id="label_product_name" x="22.5" y="5.4"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="5.8"
+            fill="#000000">RIGNEXO</text>
+
+      <!-- Concise Product Description -->
+      <text id="label_product_desc" x="22.5" y="9.7"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="1.95"
+            fill="#000000">ISOLATED HAM RADIO INTERFACE</text>
+
+      <!-- Modes Section Header -->
+      <text id="label_modes_header" x="22.5" y="12.6"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="1.8"
+            fill="#000000">MODES (LED BLINKS)</text>
+
+      <!-- Mode Numbers -->
+      <text id="label_mode_num_1" x="4.6" y="16.85"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.4"
+            fill="#000000">1</text>
+      <text id="label_mode_num_2" x="4.6" y="21.65"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.4"
+            fill="#000000">2</text>
+      <text id="label_mode_num_3" x="4.6" y="26.45"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.4"
+            fill="#000000">3</text>
+      <text id="label_mode_num_4" x="4.6" y="31.25"
+            text-anchor="middle" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.4"
+            fill="#000000">4</text>
+
+      <!-- Operating Mode Descriptions -->
+      <text id="label_mode_1" x="8.2" y="16.85"
+            text-anchor="start" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.45"
+            fill="#000000">USB AUDIO + RTS PTT</text>
+      <text id="label_mode_2" x="8.2" y="21.65"
+            text-anchor="start" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.45"
+            fill="#000000">USB AUDIO + VOX PTT</text>
+      <text id="label_mode_3" x="8.2" y="26.45"
+            text-anchor="start" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.45"
+            fill="#000000">AUDIO + CAT TS-2000</text>
+      <text id="label_mode_4" x="8.2" y="31.25"
+            text-anchor="start" dominant-baseline="central"
+            font-family="B612" font-weight="bold" font-size="2.45"
+            fill="#000000">KISS TNC (APRS 1200)</text>
+
+    <!-- Mode Switch Instruction (MODE button is internal: case must be opened) -->
+    <text id="label_switch_hint" x="22.5" y="37.4"
+          text-anchor="middle" dominant-baseline="central"
+          font-family="B612" font-weight="bold" font-size="1.8"
+          fill="#000000">INTERNAL MODE BUTTON: HOLD + PLUG USB</text>
+    </g>
+  </g>
+</svg>

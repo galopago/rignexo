@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== USB (TinyUSB cdc_uac2) ==="
-lsusb -d cafe: 2>/dev/null || lsusb | grep -i tinyusb || echo "Dispositivo TinyUSB no encontrado"
+echo "=== USB (RIGNEXO, VID cafe) ==="
+lsusb -d cafe: 2>/dev/null || echo "Dispositivo RIGNEXO (cafe:) no encontrado"
 
 echo
-echo "=== Puertos serial (CDC = interfaz if03) ==="
+echo "=== Puertos serial ==="
 ls -l /dev/ttyACM* 2>/dev/null || echo "No hay /dev/ttyACM*"
-ls -l /dev/serial/by-id/*TinyUSB*if03* 2>/dev/null || \
-ls -l /dev/serial/by-id/*headset*if03* 2>/dev/null || \
-echo "No hay by-id CDC (if03)"
+ls -l /dev/serial/by-id/usb-RIGNEXO_* 2>/dev/null || \
+echo "No hay by-id RIGNEXO"
 
 echo
 echo "=== Procesos usando ttyACM ==="
@@ -21,10 +20,10 @@ done
 
 PORT="${1:-}"
 if [[ -z "$PORT" ]]; then
-    PORT="$(ls /dev/serial/by-id/*TinyUSB*if03* 2>/dev/null | head -1 || true)"
+    PORT="$(ls /dev/serial/by-id/usb-RIGNEXO_RIGNEXO_interface_*-if03 2>/dev/null | head -1 || true)"
 fi
 if [[ -z "$PORT" ]]; then
-    PORT="$(ls /dev/serial/by-id/*headset*if03* 2>/dev/null | head -1 || true)"
+    PORT="$(ls /dev/serial/by-id/usb-RIGNEXO_RIGNEXO_KISS_TNC_*-if00 2>/dev/null | head -1 || true)"
 fi
 if [[ -z "$PORT" ]]; then
     PORT="/dev/ttyACM0"

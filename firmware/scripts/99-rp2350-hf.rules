@@ -1,3 +1,8 @@
-# TinyUSB cdc_uac2 composite — CDC serial access
+# RIGNEXO USB CDC serial access (VID cafe)
+# 4011 COMPOSITE, 4091 COMPOSITE_CAT, 4101 APRS_TNC
 SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4011", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4091", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4101", MODE="0660", GROUP="dialout"
 ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4011", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4091", TAG+="uaccess"
+ACTION=="add", SUBSYSTEM=="tty", ATTRS{idVendor}=="cafe", ATTRS{idProduct}=="4101", TAG+="uaccess"

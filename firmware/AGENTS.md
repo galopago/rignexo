@@ -2,16 +2,30 @@
 
 This directory contains the Raspberry Pi Pico SDK / TinyUSB firmware for the
 RP2350 (default) composite USB sound and serial interface, plus the
-coordination workspace for three agents: architect, implementer, and tester.
+coordination workspace for three firmware agents: architect, implementer, and
+tester.
+
+Product-level documentation and the **documenter** role live at the
+repository root: [`../AGENTS.md`](../AGENTS.md). The documenter covers the
+whole RIGNEXO product (firmware as the operator sees it, hardware panels,
+overlay, host usage). Firmware architect / implementer / tester rules in
+**this** file still apply only under `firmware/`.
 
 All agentic development methodology documentation in this firmware tree is
 maintained in English.
 
 ## Scope
 
-- This agentic workflow applies **only** under `firmware/`.
+- This firmware agentic workflow applies **only** under `firmware/`.
 - Do **not** modify sibling `../hardware/` from firmware tasks unless there is
   an explicit human instruction.
+- Product operator docs, the documentation plan, and documenter hard rules
+  live in `../docs/` and `../agent-workspaces/documenter/`. Firmware agents
+  do **not** take documenter ownership of those files.
+- The documenter does **not** own `src/`, firmware architecture contracts, or
+  builds. Shared firmware files (`README.md`, `BUILD.md`,
+  `TECHNICAL_DEFINITIONS.md`) change hands only when a handoff names the
+  temporary owner.
 
 ## General Rules
 
@@ -74,8 +88,11 @@ editing files or running commands.
 5. Do not infer permission to cross roles from generic verbs such as
    "implement", "fix", or "validate". Use ownership rules first.
 6. A role switch requires an **explicit named role** from the human (*act as
-   implementer*, *switch to tester*). Phrases like *go ahead and implement* or
-   *complete the plan* are **not** role switches.
+   implementer*, *switch to tester*, *act as documenter*). Phrases like *go
+   ahead and implement* or *complete the plan* are **not** role switches.
+7. Product manuals, drift reports, and root `docs/user/**` belong to the
+   **documenter** (`../AGENTS.md`). Firmware architecture under `docs/` stays
+   with the architect.
 
 When in doubt, ask the human before proceeding.
 
@@ -143,7 +160,13 @@ any file edit or shell command.
 - Shared root docs (`README.md`, `BUILD.md`, `TECHNICAL_DEFINITIONS.md`):
   every material change must cite the handoff that motivates it. Prefer
   architect ownership for normative content; tester may update
-  `BUILD.md` host-validation notes when authorized by a handoff.
+  `BUILD.md` host-validation notes when authorized by a handoff. The
+  documenter may reconcile **operator-facing drift** in these files only
+  when named temporary owner; contract conflicts escalate to the architect.
+- Documenter (repository root, not this firmware workspace): product docs
+  under `../docs/**` and `../agent-workspaces/documenter/`. See
+  `../docs/documenter_role_hard_stop.md`. The documenter does **not** own
+  `firmware/docs/**` normative architecture.
 
 ## Handoff Protocol
 
@@ -157,6 +180,9 @@ any file edit or shell command.
    artifacts, and critical analysis** (see tester mission hard rule) and returns
    the work to the architect to adjust the design or criteria.
 5. When tester criteria pass, the handoff is marked **CLOSED**.
+6. After CLOSED behavior (or when the human asks for a drift fix), the
+   **documenter** may update product operator docs. Documentation work does
+   not replace tester evidence and does not CLOSE air/USB claims.
 
 ## Architecture Specification Standard
 

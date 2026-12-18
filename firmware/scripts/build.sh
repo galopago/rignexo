@@ -66,9 +66,10 @@ export PATH="/tmp/fakebin:${PATH}"
     -DBOARD=pico_sdk \
     -DPICO_SDK_PATH="${PICO_SDK_DIR}" \
     -DPICO_BOARD="${PICO_BOARD}" \
+    -DCHIP="${CHIP}" \
     -DTINYUSB_ROOT="${TINYUSB_ROOT}" \
     -DCMAKE_MAKE_PROGRAM="${NINJA}"
 
 "${CMAKE}" --build "${BUILD_DIR}"
 
-echo "Build complete: ${BUILD_DIR}/rpi_pico_composite_sound_serial.uf2"
+echo "Build complete: ${BUILD_DIR}/rignexo-${CHIP}.uf2"

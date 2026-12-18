@@ -16,12 +16,15 @@ Before starting any task in this file, run the **Role Boundary Check**:
 
 Active / recent handoffs:
 
+- **D87.1 — Mode-4 `-Os` CLOSED (2026-12-18).** Compile line is `-Os`,
+  `-O3` count 0 (14/14 TUs, both chips). G1 air PASS was on that image.
+  D87 `-O3` requirement withdrawn. Note
+  `note_D87_Os_closed_2026-12-18.md`. Do not rebuild at `-O3`.
 - **D87 — Mode 4 = `pico-native` TNC verbatim (2026-12-01).** Contract
   `docs/mode4_pico_native_adoption.md`; hash list
-  `docs/mode4_pico_native_snapshot.sha256`. Order: implementer `M4_PICO_NATIVE1`
-  (RP2350, ready) → tester G1–G5; tester G0 baseline in parallel. RP2040 gated by **R0**. D83/D85 sampler plan superseded.
-  Host A/B (same 4 608 000-sample stream): pico-native `frames_cb=3` at chunk
-  128/1024/4096 = RIGNEXO `ok=3`; cause of D85 `ok=0` still **not isolated**.
+  `docs/mode4_pico_native_snapshot.sha256`. G1 PASS 2026-12-01. G2a–G2c
+  and G3 recorded 2026-12-18. G0/G4/G5/R0 still open. RP2040 gated by
+  **R0**. D83/D85 sampler plan superseded.
 - **D54 — Rebuild RX from zero** per `plan_aprs_rp2040_llm.md`.
   Backlog: `backlog_aprs_rx_plan.md`. No DW fine-tune.
 - **WITHDRAWN `OTNC_INJECT1` (D86):** no WAV/bit injection in place of the

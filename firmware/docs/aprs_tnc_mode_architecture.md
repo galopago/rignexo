@@ -228,8 +228,8 @@ decision.
 
 ## Acceptance Criteria (Tester)
 
-1. Mode 4 selected (4 LED OFF pulses); USB shows **CDC only** (no TinyUSB
-   headset / UAC2).
+1. Mode 4 selected (4 LED OFF pulses); USB shows **CDC only** as
+   **RIGNEXO KISS TNC** (`cafe:4101`; no UAC2).
 2. RTS toggling MUST NOT key PTT.
 3. Host KISS TX of a known UI frame → PTT asserts for TXDELAY+air+TXTAIL;
    GPIO2 shows 1200/2200 Hz AFSK (scope or audio monitor).
@@ -271,7 +271,7 @@ architect — **MUST NOT** invent protocol behavior.
 | Sample rate | **D31:** RX primary **24000 Hz** (20 samples/bit); TX may stay 9600 until aligned — see § RX rethink A+ |
 | Mark / space / baud | 1200 / 2200 / 1200 |
 | IP approach | **D31 supersedes D28 as primary RX:** clean-room **A+-class** dual-tone + multi-slicer (ideas from WB2OSZ papers; **no GPL code**). pico_tnc BSD-3 may remain only as optional legacy until A+ lands. TX/KISS shell RIGNEXO-owned. |
-| USB product | CDC-only; product string may say “KISS TNC”; distinct PID bit (shell already did) |
+| USB product | CDC-only; product string **RIGNEXO KISS TNC**; PID `0x4101` |
 | FCS policy | Firmware appends FCS on TX; strips/checks on RX; host KISS payload has **no** FCS |
 | PTT | Only modem TX gate in mode 4; never RTS/CAT/VOX |
 | GPIO0 | MODE_LED only — never AFSK PWM |

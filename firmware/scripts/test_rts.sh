@@ -3,10 +3,7 @@ set -euo pipefail
 
 PORT="${1:-}"
 if [[ ! -e "$PORT" ]]; then
-    PORT="$(ls /dev/serial/by-id/*TinyUSB*if03* 2>/dev/null | head -1 || true)"
-fi
-if [[ -z "$PORT" || ! -e "$PORT" ]]; then
-    PORT="$(ls /dev/serial/by-id/*headset*if03* 2>/dev/null | head -1 || true)"
+    PORT="$(ls /dev/serial/by-id/usb-RIGNEXO_RIGNEXO_interface_*-if03 2>/dev/null | head -1 || true)"
 fi
 if [[ -z "$PORT" || ! -e "$PORT" ]]; then
     echo "Puerto no encontrado. Conecta la placa y pasa la ruta: $0 /dev/ttyACM0" >&2
